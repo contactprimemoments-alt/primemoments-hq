@@ -122,6 +122,11 @@ section.block>h2 .meta{font-family:var(--body);font-size:13px;font-weight:500;co
 .p-neutral{background:var(--sand);color:var(--fg)}
 .row.cancel .t{text-decoration:line-through;color:var(--muted)}
 .empty{padding:22px 16px;color:var(--muted);text-align:center;background:var(--surface);border:1px dashed var(--line);border-radius:var(--r)}
+.mpick{all:unset;cursor:pointer;font:inherit;color:inherit}.mpick span{font-size:.55em;color:var(--muted);vertical-align:middle}
+.myr{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px}.myr b{font-size:18px}
+.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mcell{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;color:inherit}
+.mcell small{font-size:11px;color:var(--muted)}.mcell.now{border-color:var(--muted)}.mcell.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.mcell.on small{color:inherit;opacity:.7}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 13px;font-size:13px;cursor:pointer;white-space:nowrap}
@@ -591,7 +596,7 @@ V.agenda=()=>{
   const bks=S.blocks.filter(k=>sel?(sel>=k.van&&sel<=(k.tot||k.van)):((k.van||"")<=ym+"-31"&&(k.tot||k.van||"")>=ym+"-01"));
   const total=S.bookings.filter(b=>(b.datum||"").startsWith(ym)).reduce((a,b)=>a+vid(b),0);
   const reqList=openLeads().filter(l=>sel?l.datum===sel:(l.datum||"").startsWith(ym));
-  return `<div class="ph"><div><div class="eyebrow">Planning</div><h1>${cap(MAANDL[m])} ${y}</h1></div>
+  return `<div class="ph"><div><div class="eyebrow">Planning</div><h1><button class="mpick" data-mpick aria-label="Kies een maand">${cap(MAANDL[m])} ${y} <span aria-hidden="true">▾</span></button></h1></div>
    <div class="acts cal-nav"><button class="btn ghost" data-cal="-1" aria-label="Vorige maand">‹</button><button class="btn ghost" data-cal="0">Vandaag</button><button class="btn ghost" data-cal="1" aria-label="Volgende maand">›</button><button class="btn ghost" data-gcal>Google Agenda</button><button class="btn" data-newb="${sel||""}">+ Boeking</button></div></div>
   <div class="cal"><div class="cal-head">${DAG.map(d=>`<span>${d}</span>`).join("")}</div><div class="cal-grid">${cells}</div></div>
   <div class="legend">${ETLAB.map(([k,l])=>`<span><i class="lk ek-${k}"></i>${l}</span>`).join("")}<span><i style="border:1.5px dashed var(--muted);background:none"></i>Gereserveerd</span><span><i style="background:var(--muted);opacity:.4"></i>Afgerond</span><span><i style="background:var(--sand);border:1px solid var(--line)"></i>Niet beschikbaar</span><span><i style="background:var(--info)"></i>Aanvraag</span></div>
@@ -1257,6 +1262,15 @@ const FORMS={
 function openSheet(html,wide){const sc=document.createElement("div");sc.className="scrim";sc.innerHTML=`<div class="sheet${wide?" wide":""}" role="dialog" aria-modal="true">${html}</div>`;document.body.appendChild(sc);
   const close=()=>{sc.remove();document.removeEventListener("keydown",esc_)};const esc_=e=>{if(e.key==="Escape")close()};document.addEventListener("keydown",esc_);
   sc.addEventListener("click",e=>{if(e.target===sc||e.target.closest("[data-close]"))close()});return {sc,close}}
+function monthPicker(){let yr=UI.cal[0];const cur=UI.cal;
+  const {sc,close}=openSheet(`<h3>Kies een maand</h3><div class="myr"><button class="btn ghost" data-py="-1" aria-label="Vorig jaar">‹</button><b data-yv></b><button class="btn ghost" data-py="1" aria-label="Volgend jaar">›</button></div><div class="mgrid" data-mg></div><div class="actions"><div></div><div><button class="btn ghost" data-close>Sluit</button></div></div>`);
+  const draw=()=>{sc.querySelector("[data-yv]").textContent=yr;const t=now();
+    sc.querySelector("[data-mg]").innerHTML=MAAND.map((mn,i)=>{const ym=`${yr}-${String(i+1).padStart(2,"0")}`;const n=S.bookings.filter(b=>(b.datum||"").startsWith(ym)&&b.status!=="Geannuleerd").length;
+      return `<button class="mcell${cur[0]===yr&&cur[1]===i?" on":""}${t.getFullYear()===yr&&t.getMonth()===i?" now":""}" data-pm="${i}"><span>${cap(mn)}</span><small>${n?n+" boek.":"–"}</small></button>`}).join("")};
+  draw();
+  sc.addEventListener("click",e=>{const b=e.target.closest("[data-py],[data-pm]");if(!b)return;
+    if(b.dataset.py){yr+=+b.dataset.py;return draw()}
+    UI.cal=[yr,+b.dataset.pm];UI.calSel=null;close();render()})}
 /* ================= factuur-editor (gsm-vriendelijk) ================= */
 const PAK=[
  {n:"Prime Moment",k:"love",u:2,min:2,max:5,d:"Cinematic film + highlightfilm."},
@@ -1551,7 +1565,7 @@ document.addEventListener("click",async e=>{
   if(e.target.closest("[data-endpreview]")){UI.preview=null;CREW.un.forEach(f=>{try{f()}catch(_){}});CREW.un=[];location.hash="team";return render()}
   if(e.target.closest("[data-crewlogout]")){lsSet(null);UI.crewErr="";watchCrew(null);return}
   const inv_=e.target.closest("[data-invite]");if(inv_)return openInvite(inv_.dataset.invite);
-  const t=e.target.closest("[data-edit],[data-new],[data-newb],[data-act],[data-bf],[data-yr],[data-mo],[data-klant],[data-tdel],[data-copy],[data-inv],[data-cal],[data-day],[data-clearsel],[data-ff],[data-fy],[data-ay],[data-csv],#fab");if(!t)return;
+  const t=e.target.closest("[data-edit],[data-new],[data-newb],[data-act],[data-bf],[data-yr],[data-mo],[data-klant],[data-tdel],[data-copy],[data-inv],[data-cal],[data-mpick],[data-day],[data-clearsel],[data-ff],[data-fy],[data-ay],[data-csv],#fab");if(!t)return;
   if(t.id==="fab"||t.dataset.act==="new")return openNew();
   if(t.dataset.act==="lost"){UI.lostOpen=!UI.lostOpen;return render()}
   if(t.dataset.edit){const [c,id]=t.dataset.edit.split(":");return openForm(c,id)}
@@ -1564,6 +1578,7 @@ document.addEventListener("click",async e=>{
   if(t.dataset.ay){UI.aYear=t.dataset.ay;return render()}
   if(t.dataset.yr){UI.year=t.dataset.yr;UI.month=null;return render()}
   if(t.dataset.mo){const i=+t.dataset.mo;UI.month=UI.month===i?null:i;return render()}
+  if(t.dataset.mpick!==undefined){return monthPicker()}
   if(t.dataset.cal!==undefined){const d=+t.dataset.cal;if(!d){const n=now();UI.cal=[n.getFullYear(),n.getMonth()];UI.calSel=iso(n)}else{let [y,m]=UI.cal;m+=d;if(m<0){m=11;y--}if(m>11){m=0;y++}UI.cal=[y,m];UI.calSel=null}return render()}
   if(t.dataset.day){const ds=t.dataset.day;const d=pd(ds);if(d.getMonth()!==UI.cal[1])UI.cal=[d.getFullYear(),d.getMonth()];UI.calSel=UI.calSel===ds?null:ds;return render()}
   if(t.hasAttribute("data-clearsel")){e.preventDefault();UI.calSel=null;return render()}
