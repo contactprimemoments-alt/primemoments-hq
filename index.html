@@ -126,7 +126,7 @@ section.block>h2 .meta{font-family:var(--body);font-size:13px;font-weight:500;co
 .myr{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px}.myr b{font-size:18px}
 .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .mcell{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;color:inherit}
-.mcell small{font-size:11px;color:var(--muted)}.mcell.now{border-color:var(--muted)}.mcell.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.mcell.on small{color:inherit;opacity:.7}
+.mcell small{font-size:11px;color:var(--muted)}.mcell .mtot{font-size:12px;font-weight:600}.mcell.now{border-color:var(--muted)}.mcell.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.mcell.on small{color:inherit;opacity:.7}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 13px;font-size:13px;cursor:pointer;white-space:nowrap}
@@ -1265,8 +1265,8 @@ function openSheet(html,wide){const sc=document.createElement("div");sc.classNam
 function monthPicker(){let yr=UI.cal[0];const cur=UI.cal;
   const {sc,close}=openSheet(`<h3>Kies een maand</h3><div class="myr"><button class="btn ghost" data-py="-1" aria-label="Vorig jaar">‹</button><b data-yv></b><button class="btn ghost" data-py="1" aria-label="Volgend jaar">›</button></div><div class="mgrid" data-mg></div><div class="actions"><div></div><div><button class="btn ghost" data-close>Sluit</button></div></div>`);
   const draw=()=>{sc.querySelector("[data-yv]").textContent=yr;const t=now();
-    sc.querySelector("[data-mg]").innerHTML=MAAND.map((mn,i)=>{const ym=`${yr}-${String(i+1).padStart(2,"0")}`;const n=S.bookings.filter(b=>(b.datum||"").startsWith(ym)&&b.status!=="Geannuleerd").length;
-      return `<button class="mcell${cur[0]===yr&&cur[1]===i?" on":""}${t.getFullYear()===yr&&t.getMonth()===i?" now":""}" data-pm="${i}"><span>${cap(mn)}</span><small>${n?n+" boek.":"–"}</small></button>`}).join("")};
+    sc.querySelector("[data-mg]").innerHTML=MAAND.map((mn,i)=>{const ym=`${yr}-${String(i+1).padStart(2,"0")}`;const bs=S.bookings.filter(b=>(b.datum||"").startsWith(ym)&&b.status!=="Geannuleerd");const n=bs.length;const tot=bs.reduce((a,b)=>a+vid(b),0);
+      return `<button class="mcell${cur[0]===yr&&cur[1]===i?" on":""}${t.getFullYear()===yr&&t.getMonth()===i?" now":""}" data-pm="${i}"><span>${cap(mn)}</span><small>${n?n+" boek.":"–"}</small>${tot?`<b class="mtot">${eur(tot)}</b>`:""}</button>`}).join("")};
   draw();
   sc.addEventListener("click",e=>{const b=e.target.closest("[data-py],[data-pm]");if(!b)return;
     if(b.dataset.py){yr+=+b.dataset.py;return draw()}
