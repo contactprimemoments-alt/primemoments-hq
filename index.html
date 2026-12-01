@@ -73,6 +73,7 @@ nav.side .brand,nav.side .grp,nav.side .newbtn,nav.side .d-only{display:none}
 .brand small{display:block;color:var(--muted);font-size:11px;letter-spacing:.14em;text-transform:uppercase;margin-top:8px}
 .fab{position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(82px + env(safe-area-inset-bottom,0px));z-index:25;width:56px;height:56px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);font-size:28px;line-height:1;box-shadow:0 8px 22px rgba(0,0,0,.2);cursor:pointer}
 .fab.fab-s{bottom:calc(148px + env(safe-area-inset-bottom,0px));width:48px;height:48px;right:max(22px,env(safe-area-inset-right,0px));background:var(--surface);color:var(--fg);border:1px solid var(--line);padding:0}.fab-s svg{display:block;margin:auto}
+.bo-pt{margin:4px 0 8px}
 .fab.fab-p{bottom:calc(206px + env(safe-area-inset-bottom,0px))}
 body.priv .fab-p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 body.priv input[name=video],body.priv input[name=foto],body.priv input[name=fotoKost],body.priv input[name=ontvangen],body.priv input[name=ontvangenBank],body.priv input[name=prijs],body.priv input[name=bedrag],body.priv input[name=korting],body.priv input[name=teamKost],body.priv input[name=voorschot]{color:transparent;text-shadow:0 0 9px var(--fg)}
@@ -1399,8 +1400,9 @@ function contactLinks(c){c=c||"";const out={};const ph=(c.match(/\+?\d[\d\s./-]{
   if(ph){let n=ph.replace(/[^\d+]/g,"");if(n.startsWith("00"))n="+"+n.slice(2);if(n.startsWith("0"))n="+32"+n.slice(1);if(!n.startsWith("+"))n="+"+n;out.tel="tel:"+n;out.wa="https://wa.me/"+n.slice(1)}
   const ig=(c.match(/@([A-Za-z0-9._]{2,})/)||[])[1];if(ig&&!c.includes("@"+ig+"."))out.ig="https://instagram.com/"+ig;return out}
 const segRow=(k,opts,v)=>`<div class="chips qseg">${opts.map(o=>`<button type="button" class="chip" data-qs="${k}" data-v="${esc(o)}" aria-pressed="${o===v}">${esc(o)}</button>`).join("")}</div>`;
-function openBooking(id){const get=()=>S.bookings.find(x=>x.id===id);if(!get())return;
-  const html=()=>{const b=get();if(!b)return "";const d=pd(b.datum);const L=contactLinks(b.contact);const fl=flags(b);
+function openBooking(id){const get=()=>S.bookings.find(x=>x.id===id);if(!get())return;let showP=false;
+  const html=()=>{window.__noPriv=showP?1:0;try{return html_()}finally{window.__noPriv=0}};
+  const html_=()=>{const b=get();if(!b)return "";const d=pd(b.datum);const L=contactLinks(b.contact);const fl=flags(b);
     const tot=vid(b),ont=+b.ontvangen||0,open=b.betaling==="Betaald"?0:Math.max(0,tot-ont);
     const invs=S.invoices.filter(i=>i._booking===id);
     const fact=(ic,t)=>t?`<div class="bo-f"><span>${ic}</span><div>${t}</div></div>`:"";
@@ -1420,7 +1422,7 @@ function openBooking(id){const get=()=>S.bookings.find(x=>x.id===id);if(!get())r
      <div class="bo-sec">Status</div>${segRow("status",STAT,b.status)}
      <div class="bo-sec">Betaling</div>${segRow("betaling",["Open","Voorschot","Betaald"],b.betaling)}
      <div class="bo-sec">Levering</div>${segRow("levering",["Nog te filmen","In montage","Afgeleverd"],b.levering)}
-     <div class="bo-money">${b.gratis?`<div><span>Prijs</span><b>Gratis</b></div>`:`<div><span>Prijs video</span><b>${tot?eur(tot):"–"}</b></div><div><span>Ontvangen</span><b>${eur(b.betaling==="Betaald"?tot:ont)}</b></div><div><span>Nog open</span><b${open?' style="color:var(--warn)"':""}>${eur(open)}</b></div>`}${b.foto?`<div><span>Foto (apart)</span><b>${eur(b.foto)}</b></div>`:""}</div>
+     ${PRIV?`<button class="btn ghost sm bo-pt" data-showp>${showP?"Prijs weer verbergen":"Toon prijs van deze boeking"}</button>`:""}<div class="bo-money${PRIV&&!showP?" privb":""}">${b.gratis?`<div><span>Prijs</span><b>Gratis</b></div>`:`<div><span>Prijs video</span><b>${tot?eur(tot):"–"}</b></div><div><span>Ontvangen</span><b>${eur(b.betaling==="Betaald"?tot:ont)}</b></div><div><span>Nog open</span><b${open?' style="color:var(--warn)"':""}>${eur(open)}</b></div>`}${b.foto?`<div><span>Foto (apart)</span><b>${eur(b.foto)}</b></div>`:""}</div>
      ${daysTo(b.datum)!==null&&daysTo(b.datum)<=0&&b.status!=="Geannuleerd"?`<div class="bo-sec">Montage</div><div class="bo-mont"><div><b>${+b.montageUren||0} u</b>${(b.montageLog||[]).length?`<small>${b.montageLog.map(x=>dShort(x.datum).slice(0,5)+": "+x.uren+" u").join(" · ")}</small>`:""}</div>${canWrite?`<button type="button" class="btn ghost" data-msess="${b.id}">+ Sessie</button>`:""}</div>`:""}
      <div class="bo-qa">${canWrite?`<button type="button" class="btn ghost" data-binv="v">Voorschotfactuur</button><button type="button" class="btn ghost" data-binv="e">Eindfactuur</button>`:""}</div>
      ${invs.length?`<div class="list" style="margin-top:10px">${invs.map(rowInv).join("")}</div>`:""}
@@ -1431,6 +1433,7 @@ function openBooking(id){const get=()=>S.bookings.find(x=>x.id===id);if(!get())r
   const {sc,close}=openSheet(html());const sh=sc.querySelector(".sheet");
   const wireHist=()=>{const hd=sh.querySelector("details.hist");if(hd)hd.addEventListener("toggle",()=>{if(hd.open&&!hd.dataset.l){hd.dataset.l=1;loadHistory("bookings",id,sh.querySelector("[data-histbox]"))}})};wireHist();
   sh.addEventListener("click",async e=>{const t=e.target.closest("button,a");if(!t)return;
+    if(t.hasAttribute("data-showp")){showP=!showP;const y=sh.scrollTop;sh.innerHTML=html();sh.scrollTop=y;wireHist();return}
     if(t.hasAttribute("data-bedit")){close();openForm("bookings",id,null,true);return}
     if(t.dataset.binv){close();invFromBooking(get(),t.dataset.binv);return}
     if(t.dataset.inv){close();openInvoice(t.dataset.inv);return}
