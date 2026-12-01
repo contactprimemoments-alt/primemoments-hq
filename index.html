@@ -83,8 +83,6 @@ nav.side .brand,nav.side .grp,nav.side .newbtn,nav.side .d-only{display:none}
 
 .fab.fab-p{bottom:calc(206px + env(safe-area-inset-bottom,0px))}
 body.priv .fab-p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-body.priv input[name=video],body.priv input[name=foto],body.priv input[name=fotoKost],body.priv input[name=ontvangen],body.priv input[name=ontvangenBank],body.priv input[name=prijs],body.priv input[name=bedrag],body.priv input[name=korting],body.priv input[name=teamKost],body.priv input[name=voorschot]{color:transparent;text-shadow:0 0 9px var(--fg)}
-body.priv input[name]:focus{color:inherit;text-shadow:none}
 body.priv .paper{filter:blur(7px);pointer-events:none}
 
 
@@ -1466,6 +1464,8 @@ document.addEventListener("click",async e=>{const q=e.target.closest("[data-q]")
   if(k==="conf")await save("bookings",id,{status:"Bevestigd"})},true);
 function openForm(col,id,preset,direct){
   if(col==="invoices")return openInvEditor(id,preset);
+  window.__noPriv=1;try{return openForm_(col,id,preset,direct)}finally{window.__noPriv=0}}
+function openForm_(col,id,preset,direct){
   if(col==="bookings"&&id&&!direct)return openBooking(id);
   const F=FORMS[col];const src=id?S[col].find(x=>x.id===id):null;if(id&&!src)return;
   const it=Object.assign({},src||preset||{});
