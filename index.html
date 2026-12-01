@@ -71,6 +71,12 @@ nav.side .brand,nav.side .grp,nav.side .newbtn,nav.side .d-only{display:none}
 .brand small{display:block;color:var(--muted);font-size:11px;letter-spacing:.14em;text-transform:uppercase;margin-top:8px}
 .fab{position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(82px + env(safe-area-inset-bottom,0px));z-index:25;width:56px;height:56px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);font-size:28px;line-height:1;box-shadow:0 8px 22px rgba(0,0,0,.2);cursor:pointer}
 .fab.fab-s{bottom:calc(148px + env(safe-area-inset-bottom,0px));width:48px;height:48px;right:max(22px,env(safe-area-inset-right,0px));background:var(--surface);color:var(--fg);border:1px solid var(--line);padding:0}.fab-s svg{display:block;margin:auto}
+.fab.fab-p{bottom:calc(206px + env(safe-area-inset-bottom,0px))}
+body.priv .fab-p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+body.priv input[name=video],body.priv input[name=foto],body.priv input[name=fotoKost],body.priv input[name=ontvangen],body.priv input[name=ontvangenBank],body.priv input[name=prijs],body.priv input[name=bedrag],body.priv input[name=korting],body.priv input[name=teamKost],body.priv input[name=voorschot]{color:transparent;text-shadow:0 0 9px var(--fg)}
+body.priv input[name]:focus{color:inherit;text-shadow:none}
+body.priv .paper{filter:blur(7px);pointer-events:none}
+
 
 /* ---- page chrome ---- */
 .ph{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
@@ -414,7 +420,7 @@ table.tbl{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;
   <nav class="side" aria-label="Hoofdmenu" id="nav"></nav>
   <main id="main"><div class="empty">Je headquarter laadt…</div></main>
 </div>
-<button class="fab" id="fab" aria-label="Nieuw toevoegen">+</button><button class="fab fab-s" data-search aria-label="Zoeken"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+<button class="fab" id="fab" aria-label="Nieuw toevoegen">+</button><button class="fab fab-s fab-p" data-priv aria-label="Prijzen verbergen of tonen"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button class="fab fab-s" data-search aria-label="Zoeken"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
 
 <script>
 (function(){
@@ -456,7 +462,9 @@ let db=null,dl={save:async({filename,data})=>{const a=document.createElement("a"
 const UI={mode:"owner",preview:null,crewErr:"",view:"vandaag",bFilter:"komend",bSearch:"",year:null,month:null,cal:null,calSel:null,fFilter:"alle",aYear:null,lostOpen:false};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const eur=(n,dec)=>"€ "+(+n||0).toLocaleString("nl-BE",{minimumFractionDigits:dec?2:0,maximumFractionDigits:dec?2:0});
+let PRIV=false;try{PRIV=localStorage.getItem("pm_priv")==="1"}catch(e){}
+if(PRIV)document.addEventListener("DOMContentLoaded",()=>document.body.classList.add("priv"));
+const eur=(n,dec)=>PRIV&&!window.__noPriv?"€ •••":"€ "+(+n||0).toLocaleString("nl-BE",{minimumFractionDigits:dec?2:0,maximumFractionDigits:dec?2:0});
 const eur2=n=>eur(n,true);
 const now=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -522,6 +530,7 @@ function renderNav(){
   let h=`<div class="brand"><span class="logo">PRIMEMOMENTS<i></i></span><small>Headquarter</small></div>
   <button class="btn newbtn" data-act="new">+ Nieuw</button><button class="nav-a d-only" data-search style="background:var(--sand2);border:1px solid var(--line);cursor:pointer;font:inherit;margin:0 4px 6px">${ico("zoek")}<span>Zoeken</span><span style="margin-left:auto;font-size:11px;color:var(--muted)">⌘K</span></button>`;
   NAV.forEach(([g,items])=>{h+=`<div class="grp">${g}</div>`;items.forEach(([k,l])=>{const mob=MOBILE.includes(k);h+=`<a class="nav-a${mob?"":" d-only"}" href="#${k}" ${cur===k?'aria-current="page"':""}>${ico(k)}<span>${k==="geld"?"<span class='m'>Geld</span>":l}</span><span class="cnt">${badge(k)}</span></a>`})});
+  h+=`<button class="nav-a d-only" data-priv style="background:none;border:0;cursor:pointer;font:inherit"><span style="display:inline-flex;width:20px;justify-content:center"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span>${PRIV?"Prijzen tonen":"Prijzen verbergen"}</span></button>`;
   h+=`<button class="nav-a d-only" data-backups style="background:none;border:0;cursor:pointer;margin-top:auto;font:inherit">${ico("taken")}<span>Back-ups</span></button>`;
   h+=`<button class="nav-a d-only" data-logout style="background:none;border:0;cursor:pointer;font:inherit">${ico("meer")}<span>Afmelden</span></button>`;
   h+=`<a class="nav-a m-only" href="#meer" ${inMeer?'aria-current="page"':""}>${ico("meer")}<span>Meer</span></a>`;
@@ -1538,7 +1547,7 @@ function rcptDoc(k){const first=(k.wie||"").split(/[ (]/)[0];const tm=(S.team||[
   <p class="dec">Ondergetekende verklaart bovenstaand bedrag ontvangen te hebben van ${esc(CO.naam)} als vergoeding voor occasionele, niet-regelmatige hulp bij bovenvermelde opdracht. Ondergetekende is student en ontvangt het Groeipakket.</p>
   <div class="sig"><div>Handtekening ontvanger<br><br><br>${esc(naam)}</div><div>Handtekening ${esc(CO.naam)}<br><br><br>Hatice Kulak</div></div>
   </div><script>document.fonts&&document.fonts.ready.then(()=>setTimeout(()=>print(),300))<\/script></body></html>`}
-function printInvoice(i){const w=window.open("","_blank");if(!w){toast("Sta pop-ups toe om de PDF te maken");return}w.document.open();w.document.write(invDoc(i));w.document.close()}
+function printInvoice(i){const w=window.open("","_blank");if(!w){toast("Sta pop-ups toe om de PDF te maken");return}w.document.open();window.__noPriv=1;let H;try{H=invDoc(i)}finally{window.__noPriv=0}w.document.write(H);w.document.close()}
 async function bookingPaid(i){const b=i._booking&&S.bookings.find(x=>x.id===i._booking);if(!b)return;const u={};
   if(i.type==="Voorschotfactuur"){u.ontvangen=(+b.ontvangen||0)+invTotal(i);u.betaling="Voorschot";if(b.status==="Gereserveerd")u.status="Bevestigd"}
   else{u.ontvangen=vid(b);u.betaling="Betaald"}
@@ -1606,6 +1615,7 @@ document.addEventListener("click",async e=>{
   if(e.target.closest(".scrim"))return;
   if(e.target.closest("[data-goaandacht]")){UI.bFilter="aandacht";UI.bSearch="";return}
   if(e.target.closest("[data-gcal]"))return openGcal();
+  if(e.target.closest("[data-priv]")){PRIV=!PRIV;try{localStorage.setItem("pm_priv",PRIV?"1":"0")}catch(_){}document.body.classList.toggle("priv",PRIV);toast(PRIV?"Prijzen verborgen":"Prijzen zichtbaar");return render()}
   if(e.target.closest("[data-search]"))return openSearch();
   const ky=e.target.closest("[data-ky]");if(ky){UI.kYear=ky.dataset.ky;return render()}
   if(e.target.closest("[data-goal]")){const {sc,close}=openSheet(`<form><h3>Maanddoel</h3><div class="f"><label for="f-goal">Hoeveel video-omzet wil je per maand halen? (€)</label><input id="f-goal" type="number" inputmode="decimal" value="${esc(S.settings.maandDoel||"")}"></div><div class="actions"><div></div><div><button type="button" class="btn ghost" data-close>Sluit</button><button class="btn">Bewaar</button></div></div></form>`);sc.querySelector("form").addEventListener("submit",async ev=>{ev.preventDefault();const g=+sc.querySelector("#f-goal").value||0;try{await db.doc("settings/finance").update({maandDoel:g});S.settings.maandDoel=g;toast("Bewaard");close();render()}catch(_){toast("Bewaren mislukt")}});return}
@@ -1630,7 +1640,7 @@ document.addEventListener("click",async e=>{
   if(t.dataset.yr){UI.year=t.dataset.yr;UI.month=null;return render()}
   if(t.dataset.mo){const i=+t.dataset.mo;UI.month=UI.month===i?null:i;return render()}
   if(t.dataset.mpick!==undefined){return monthPicker()}
-  if(t.dataset.rcpt){const k=(S.kas||[]).find(x=>x.id===t.dataset.rcpt);if(!k)return;const w=window.open("","_blank");if(!w){toast("Sta pop-ups toe om het briefje te maken");return}w.document.open();w.document.write(rcptDoc(k));w.document.close();return}
+  if(t.dataset.rcpt){const k=(S.kas||[]).find(x=>x.id===t.dataset.rcpt);if(!k)return;const w=window.open("","_blank");if(!w){toast("Sta pop-ups toe om het briefje te maken");return}w.document.open();window.__noPriv=1;let H;try{H=rcptDoc(k)}finally{window.__noPriv=0}w.document.write(H);w.document.close();return}
   if(t.dataset.cal!==undefined){const d=+t.dataset.cal;if(!d){const n=now();UI.cal=[n.getFullYear(),n.getMonth()];UI.calSel=iso(n)}else{let [y,m]=UI.cal;m+=d;if(m<0){m=11;y--}if(m>11){m=0;y++}UI.cal=[y,m];UI.calSel=null}return render()}
   if(t.dataset.day){const ds=t.dataset.day;const d=pd(ds);if(d.getMonth()!==UI.cal[1])UI.cal=[d.getFullYear(),d.getMonth()];UI.calSel=UI.calSel===ds?null:ds;return render()}
   if(t.hasAttribute("data-clearsel")){e.preventDefault();UI.calSel=null;return render()}
