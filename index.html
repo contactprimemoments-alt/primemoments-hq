@@ -914,7 +914,7 @@ function teamPayView(){const yr=UI.payYear||String(now().getFullYear());const td
   <p class="note"><b>Briefje</b> = ontvangstbewijs om te laten tekenen, zodat je de betaling als kost kunt inbrengen. Betaal liefst via de bank met de shoot in de mededeling.</p>`}
 const shiftsOf=m=>sorted(S.bookings.filter(b=>(b.team||[]).includes(m.id)&&b.status!=="Geannuleerd"));
 V.team=()=>{const ym=iso(now()).slice(0,7);const T=[...S.team].sort((a,b)=>(b.actief!==false)-(a.actief!==false)||(a.code||a.naam).localeCompare(b.code||b.naam));
-  const head=`<div class="ph"><div><div class="eyebrow">Wie er mee filmt</div><h1>Team</h1></div><div class="acts"><button class="btn" data-new="team">+ Teamlid</button></div></div><div class="subtabs"><button class="chip" data-tt="planning" aria-pressed="${UI.tt!=="analyse"}">Planning</button><button class="chip" data-tt="betaald" aria-pressed="${UI.tt==="betaald"}">Betalingen</button><button class="chip" data-tt="analyse" aria-pressed="${UI.tt==="analyse"}">Analyse</button></div>`;
+  const head=`<div class="ph"><div><div class="eyebrow">Wie er mee filmt</div><h1>Team</h1></div><div class="acts"><button class="btn" data-new="team">+ Teamlid</button></div></div><div class="subtabs"><button class="chip" data-tt="planning" aria-pressed="${UI.tt!=="analyse"&&UI.tt!=="betaald"}">Planning</button><button class="chip" data-tt="betaald" aria-pressed="${UI.tt==="betaald"}">Betalingen</button><button class="chip" data-tt="analyse" aria-pressed="${UI.tt==="analyse"}">Analyse</button></div>`;
   if(UI.tt==="analyse")return head+teamAnalysis();
   if(UI.tt==="betaald")return head+teamPayView();
   return head+`
