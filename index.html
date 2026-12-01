@@ -74,6 +74,13 @@ nav.side .brand,nav.side .grp,nav.side .newbtn,nav.side .d-only{display:none}
 .fab{position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(82px + env(safe-area-inset-bottom,0px));z-index:25;width:56px;height:56px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);font-size:28px;line-height:1;box-shadow:0 8px 22px rgba(0,0,0,.2);cursor:pointer}
 .fab.fab-s{bottom:calc(148px + env(safe-area-inset-bottom,0px));width:48px;height:48px;right:max(22px,env(safe-area-inset-right,0px));background:var(--surface);color:var(--fg);border:1px solid var(--line);padding:0}.fab-s svg{display:block;margin:auto}
 .bo-pt{margin:4px 0 8px}
+.bundle{border:1px solid var(--line);border-radius:14px;padding:12px;margin:4px 0 14px;background:var(--surface)}
+.bundle .bh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px}.bundle .bh span{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}.bundle .bh small{font-size:12px;color:var(--muted);font-weight:400}
+.btabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
+.btab{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}.btab b{font-size:14px;color:var(--fg)}
+.btab.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.btab.on b{color:var(--accent-ink)}
+.bsum{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:10px}
+
 .fab.fab-p{bottom:calc(206px + env(safe-area-inset-bottom,0px))}
 body.priv .fab-p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 body.priv input[name=video],body.priv input[name=foto],body.priv input[name=fotoKost],body.priv input[name=ontvangen],body.priv input[name=ontvangenBank],body.priv input[name=prijs],body.priv input[name=bedrag],body.priv input[name=korting],body.priv input[name=teamKost],body.priv input[name=voorschot]{color:transparent;text-shadow:0 0 9px var(--fg)}
@@ -322,7 +329,7 @@ table.tbl{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;
 .bo-facts{display:grid;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:6px 0 4px}
 .bo-f{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:14px;align-items:start}
 .bo-sec{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px}
-.bo-money{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:16px}
+.bo-money{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-top:16px}
 .bo-money div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}
 .earn{margin-top:12px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .earn-top{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;background:var(--brown,#5A3E2C);color:#F6EDE3;padding:14px 16px}
@@ -1400,15 +1407,22 @@ function contactLinks(c){c=c||"";const out={};const ph=(c.match(/\+?\d[\d\s./-]{
   if(ph){let n=ph.replace(/[^\d+]/g,"");if(n.startsWith("00"))n="+"+n.slice(2);if(n.startsWith("0"))n="+32"+n.slice(1);if(!n.startsWith("+"))n="+"+n;out.tel="tel:"+n;out.wa="https://wa.me/"+n.slice(1)}
   const ig=(c.match(/@([A-Za-z0-9._]{2,})/)||[])[1];if(ig&&!c.includes("@"+ig+"."))out.ig="https://instagram.com/"+ig;return out}
 const segRow=(k,opts,v)=>`<div class="chips qseg">${opts.map(o=>`<button type="button" class="chip" data-qs="${k}" data-v="${esc(o)}" aria-pressed="${o===v}">${esc(o)}</button>`).join("")}</div>`;
+function relatedOf(b){const nk=x=>(x||"").toLowerCase().replace(/[^a-zçğıöşü&]+/g," ").trim();const ph=x=>{const m=(x||"").replace(/[^\d+]/g,"").match(/(\d{8,})/);return m?m[1].slice(-9):""};
+  const k=nk(b.klant),p=ph(b.contact),n=nk(b.namen);
+  return sorted(S.bookings.filter(x=>x.status!=="Geannuleerd"&&(x.id===b.id||(k&&nk(x.klant)===k)||(p&&ph(x.contact)===p)||(n&&n.includes("&")&&nk(x.namen)===n))),"datum")}
 function openBooking(id){const get=()=>S.bookings.find(x=>x.id===id);if(!get())return;let showP=false;
   const html=()=>{window.__noPriv=showP?1:0;try{return html_()}finally{window.__noPriv=0}};
-  const html_=()=>{const b=get();if(!b)return "";const d=pd(b.datum);const L=contactLinks(b.contact);const fl=flags(b);
+  const html_=()=>{const b=get();if(!b)return "";const rel=relatedOf(b);const d=pd(b.datum);const L=contactLinks(b.contact);const fl=flags(b);
     const tot=vid(b),ont=+b.ontvangen||0,open=b.betaling==="Betaald"?0:Math.max(0,tot-ont);
     const invs=S.invoices.filter(i=>i._booking===id);
     const fact=(ic,t)=>t?`<div class="bo-f"><span>${ic}</span><div>${t}</div></div>`:"";
     return `<div class="bo">
      <div class="eyebrow">${esc([b.categorie,b.pakket].filter(Boolean).join(" · ")||"Boeking")}</div>
      <h3 style="margin-bottom:4px">${esc(b.klant||"Zonder naam")}</h3>${b.event?`<p class="sub" style="margin:0 0 10px">${esc(b.event)}</p>`:""}
+     ${rel.length>1?(()=>{const T=rel.reduce((a,x)=>a+vid(x),0),F=rel.reduce((a,x)=>a+(+x.foto||0),0),O=rel.reduce((a,x)=>a+(x.betaling==="Betaald"?vid(x):(+x.ontvangen||0)),0);
+       return `<div class="bundle"><div class="bh"><span>Bundel · ${rel.length} events</span><b>${eur(T)}${F?` <small>+ foto ${eur(F)}</small>`:""}</b></div>
+       <div class="btabs">${rel.map(x=>{const dd=pd(x.datum);return `<button type="button" class="btab${x.id===b.id?" on":""}" data-bgo="${x.id}"><b>${esc(x.event||"Event")}</b><span>${dd?dd.toLocaleDateString("nl-BE",{day:"numeric",month:"short",year:"2-digit"}):"datum?"}${x.start?" · "+esc(x.start):""}</span><span>${eur(vid(x))}</span></button>`}).join("")}</div>
+       <div class="bsum"><span>Ontvangen ${eur(O)}</span><span>Nog open ${eur(Math.max(0,T-O))}</span></div></div>`})():""}
      ${fl.length?`<div class="pills" style="margin-bottom:10px">${fl.map(f=>pill(f,"p-bad")).join("")}</div>`:""}
      <div class="bo-qa">${L.tel?`<a class="btn ghost" href="${L.tel}">Bel</a>`:""}${L.wa?`<a class="btn ghost" href="${L.wa}" target="_blank" rel="noopener">WhatsApp</a>`:""}${L.ig?`<a class="btn ghost" href="${L.ig}" target="_blank" rel="noopener">Instagram</a>`:""}${b.locatie?`<a class="btn ghost" href="https://maps.google.com/?q=${encodeURIComponent(b.locatie)}" target="_blank" rel="noopener">Route</a>`:""}<button type="button" class="btn ghost" data-bedit>Bewerk</button></div>
      <div class="bo-facts">
@@ -1433,6 +1447,7 @@ function openBooking(id){const get=()=>S.bookings.find(x=>x.id===id);if(!get())r
   const {sc,close}=openSheet(html());const sh=sc.querySelector(".sheet");
   const wireHist=()=>{const hd=sh.querySelector("details.hist");if(hd)hd.addEventListener("toggle",()=>{if(hd.open&&!hd.dataset.l){hd.dataset.l=1;loadHistory("bookings",id,sh.querySelector("[data-histbox]"))}})};wireHist();
   sh.addEventListener("click",async e=>{const t=e.target.closest("button,a");if(!t)return;
+    if(t.dataset.bgo&&t.dataset.bgo!==id){id=t.dataset.bgo;const hd=sh.querySelector("details.hist");sh.innerHTML=html();sh.scrollTop=0;wireHist();return}
     if(t.hasAttribute("data-showp")){showP=!showP;const y=sh.scrollTop;sh.innerHTML=html();sh.scrollTop=y;wireHist();return}
     if(t.hasAttribute("data-bedit")){close();openForm("bookings",id,null,true);return}
     if(t.dataset.binv){close();invFromBooking(get(),t.dataset.binv);return}
