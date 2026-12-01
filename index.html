@@ -382,7 +382,11 @@ table.tbl{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;
 .bo-mont{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .bo-mont b{font-family:var(--display);font-size:20px}.bo-mont small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .paydet summary{list-style:none;cursor:pointer}.paydet summary::-webkit-details-marker{display:none}
-.paylist .rc{padding:3px 10px;font-size:11px;margin-left:8px}.paylist{padding:0 14px 10px 14px;display:grid;gap:4px}.paylist div{display:grid;grid-template-columns:52px 1fr auto auto;align-items:center;gap:8px;font-size:13px;color:var(--muted)}.paylist b{color:var(--fg);font-weight:500}
+.paylist .rc{padding:3px 10px;font-size:11px;margin-left:8px}.pcard .phd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}.pcard .phd .d{font-size:12.5px;color:var(--muted);margin-top:3px}.pcard .pt{font-family:var(--display);font-size:26px;white-space:nowrap}
+.plist{margin-top:10px;border-top:1px solid var(--line)}.prow{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.prow .pmain{all:unset;cursor:pointer;display:flex;gap:10px;min-width:0}.prow .pd{color:var(--muted);font-size:12.5px;min-width:44px}.prow .pw{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.prow b{font-size:14px}
+.popen{margin-top:10px}.popen summary{cursor:pointer;font-size:13px;color:var(--muted);padding:6px 0}.tile.tap{cursor:pointer;text-align:left;font:inherit;color:inherit}.linkbtn{all:unset;cursor:pointer;text-decoration:underline}
+.paylist{padding:0 14px 10px 14px;display:grid;gap:4px}.paylist div{display:grid;grid-template-columns:52px 1fr auto auto;align-items:center;gap:8px;font-size:13px;color:var(--muted)}.paylist b{color:var(--fg);font-weight:500}
 /* ---- invoice paper (always light, it's a printed document) ---- */
 .paper-wrap{overflow-x:auto;margin:0 -4px;padding:4px}
 .paper{background:#fff;color:#0F0F0F;border:1px solid #E4DACF;border-radius:6px;padding:32px;min-width:560px;font-family:"Poppins",system-ui,sans-serif;font-size:12px;line-height:1.5}
@@ -866,7 +870,7 @@ function teamAnalysis(){const yr=UI.taYear||String(now().getFullYear());const T=
   const usedT=ETYPES.filter(t=>st.some(x=>x.per[t]));
   return `<div class="toolbar"><div class="chips">${years.map(y=>`<button class="chip" data-tay="${y}" aria-pressed="${y===yr}">${y}</button>`).join("")}</div></div>
    <div class="lead"><div class="tile dark"><div class="k">Meeste uren ${yr}</div><div class="v">${most&&most.u?esc(most.m.naam.split(" ")[0])+" · "+Math.round(most.u)+" u":"–"}</div></div>${usedT.slice(0,5).map(t=>`<div class="tile"><div class="k">Meeste ${esc(t.toLowerCase())}</div><div class="v">${esc(top(t))}</div></div>`).join("")}</div>
-   ${teamPayBlock()}
+   <p class="note">Wat je aan je team betaalde, staat nu onder <button class="linkbtn" data-tt="betaald">Betalingen</button>.</p>
    <section class="block"><h2>Uren per teamlid <span class="meta">gepland + gewerkt · ${yr}</span></h2><div class="list" style="padding:8px 0">${st.map(x=>`<div class="hbar"><span>${esc(x.m.naam)}</span><span class="tr"><span style="width:${x.u/mxU*100}%"></span></span><b>${Math.round(x.u*10)/10} u</b></div>`).join("")}</div></section>
    <section class="block"><h2>Shoots per type <span class="meta">${yr}</span></h2><div class="tbl-wrap"><table class="tbl matrix"><thead><tr><th>Teamlid</th>${usedT.map(t=>`<th>${esc(t)}</th>`).join("")}<th>Totaal</th></tr></thead><tbody>
     ${st.map(x=>`<tr><td>${esc(x.m.naam)}</td>${usedT.map(t=>{const mx=Math.max(...st.map(y=>y.per[t]));return `<td class="${x.per[t]&&x.per[t]===mx?"hi":""}">${x.per[t]||"–"}</td>`}).join("")}<td><b>${x.n}</b></td></tr>`).join("")}
@@ -885,14 +889,38 @@ function teamNews(){const reqs=S.leads.filter(l=>l.teamAanvraag&&(l.status||"Nie
 const teamChips=b=>(b.team||[]).map(id=>S.team.find(m=>m.id===id)).filter(Boolean).map(m=>pill(m.code||m.naam,"p-team")).join("");
 function hours(x){if(!x.start||!x.eind)return 0;const p=t=>{const [h,m]=t.split(":").map(Number);return h*60+(m||0)};let d=p(x.eind)-p(x.start);if(d<=0)d+=1440;return Math.round(d/6)/10}
 function genKey(){const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";const r=new Uint8Array(12);crypto.getRandomValues(r);const c=[...r].map(x=>A[x%A.length]).join("");return c.slice(0,4)+"-"+c.slice(4,8)+"-"+c.slice(8)}
+const dm_=d=>d?(+d.slice(8,10))+"/"+(+d.slice(5,7)):"";
+const fn_=x=>(x||"").trim().split(/[ (]/)[0].toLowerCase();
+function payOf(m,yr){const keys=[fn_(m.naam),(m.code||"").toLowerCase()].filter(Boolean);
+  const items=sorted((S.kas||[]).filter(k=>k.soort==="Uit"&&k.wie&&keys.includes(fn_(k.wie))&&(!yr||(k.datum||"").startsWith(yr))),"datum").reverse();
+  return {items,tot:items.reduce((a,k)=>a+(+k.bedrag||0),0)}}
+function teamPayView(){const yr=UI.payYear||String(now().getFullYear());const td=iso(now());
+  const years=[...new Set((S.kas||[]).filter(k=>k.soort==="Uit"&&k.wie).map(k=>(k.datum||"").slice(0,4)).filter(Boolean).concat([String(now().getFullYear())]))].sort();
+  const T=S.team.filter(m=>m.actief!==false||payOf(m,yr).items.length);
+  const known=new Set(T.flatMap(m=>[fn_(m.naam),(m.code||"").toLowerCase()]));
+  const ext=sorted((S.kas||[]).filter(k=>k.soort==="Uit"&&k.wie&&(k.datum||"").startsWith(yr)&&!known.has(fn_(k.wie))&&!/privé|prive|mama|papa/i.test(k.wie)),"datum").reverse();
+  const P=T.map(m=>{const p=payOf(m,yr);const done=S.bookings.filter(b=>(b.team||[]).includes(m.id)&&b.status!=="Geannuleerd"&&(b.datum||"").startsWith(yr)&&b.datum<td);
+    const paidB=new Set(p.items.map(k=>k.boeking).filter(Boolean));const open=sorted(done.filter(b=>!paidB.has(b.id))).reverse();return {m,...p,done,open}}).sort((a,b)=>b.tot-a.tot);
+  const tot=P.reduce((a,x)=>a+x.tot,0)+ext.reduce((a,k)=>a+(+k.bedrag||0),0);
+  const row=k=>`<div class="prow"><button class="pmain" data-edit="kas:${k.id}"><span class="pd">${dm_(k.datum)}</span><span class="pw">${esc((k.omschrijving||"").replace(/^[^–]*–\s*/,"")||"Betaling")}</span></button><b>${eur(+k.bedrag||0)}</b><button class="btn ghost sm" data-rcpt="${k.id}">Briefje</button></div>`;
+  return `<div class="toolbar"><div class="chips">${years.map(y=>`<button class="chip" data-payy="${y}" aria-pressed="${y===yr}">${y}</button>`).join("")}</div></div>
+  <div class="tile dark" style="margin-bottom:14px"><div class="k">Totaal uitbetaald aan team in ${yr}</div><div class="v">${eur(tot)}</div><div class="s">${P.filter(x=>x.tot).map(x=>esc(x.m.naam.split(" ")[0])+" "+eur(x.tot)).join(" · ")||"nog niets genoteerd"}</div></div>
+  ${P.map(x=>`<section class="block pcard"><div class="phd"><div><h2 style="margin:0">${esc(x.m.naam)}</h2><div class="d">${x.items.length} betaling${x.items.length===1?"":"en"}${x.items.length?" · gemiddeld "+eur(x.tot/x.items.length):""} · ${x.done.length} shoot${x.done.length===1?"":"s"} gedaan</div></div><div class="pt">${eur(x.tot)}</div></div>
+    <button class="btn sm" data-paynew="${esc(x.m.naam.split(" ")[0])}">+ Betaling aan ${esc(x.m.naam.split(" ")[0])}</button>
+    ${x.items.length?`<div class="plist">${x.items.map(row).join("")}</div>`:`<div class="empty" style="margin-top:8px">Nog niets betaald in ${yr}.</div>`}
+    ${x.open.length?`<details class="popen"><summary>${x.open.length} gedane shoot${x.open.length===1?"":"s"} zonder genoteerde betaling</summary><div class="plist">${x.open.map(b=>`<div class="prow"><button class="pmain" data-edit="bookings:${b.id}"><span class="pd">${dm_(b.datum)}</span><span class="pw">${esc(b.klant||"")}${b.event?" · "+esc(b.event):""}</span></button><span></span><button class="btn ghost sm" data-paynew="${esc(x.m.naam.split(" ")[0])}" data-payb="${b.id}">Betaald</button></div>`).join("")}</div><p class="note">Hielp ${esc(x.m.naam.split(" ")[0])} gratis? Dan mag je dit negeren.</p></details>`:""}
+  </section>`).join("")}
+  ${ext.length?`<section class="block pcard"><div class="phd"><div><h2 style="margin:0">Extern</h2><div class="d">${ext.length} betaling${ext.length===1?"":"en"}</div></div><div class="pt">${eur(ext.reduce((a,k)=>a+(+k.bedrag||0),0))}</div></div><div class="plist">${ext.map(k=>row(k).replace('<span class="pw">',`<span class="pw"><b>${esc(k.wie.split(/[ (]/)[0])}</b> · `)).join("")}</div></section>`:""}
+  <p class="note"><b>Briefje</b> = ontvangstbewijs om te laten tekenen, zodat je de betaling als kost kunt inbrengen. Betaal liefst via de bank met de shoot in de mededeling.</p>`}
 const shiftsOf=m=>sorted(S.bookings.filter(b=>(b.team||[]).includes(m.id)&&b.status!=="Geannuleerd"));
 V.team=()=>{const ym=iso(now()).slice(0,7);const T=[...S.team].sort((a,b)=>(b.actief!==false)-(a.actief!==false)||(a.code||a.naam).localeCompare(b.code||b.naam));
-  const head=`<div class="ph"><div><div class="eyebrow">Wie er mee filmt</div><h1>Team</h1></div><div class="acts"><button class="btn" data-new="team">+ Teamlid</button></div></div><div class="subtabs"><button class="chip" data-tt="planning" aria-pressed="${UI.tt!=="analyse"}">Planning</button><button class="chip" data-tt="analyse" aria-pressed="${UI.tt==="analyse"}">Analyse</button></div>`;
+  const head=`<div class="ph"><div><div class="eyebrow">Wie er mee filmt</div><h1>Team</h1></div><div class="acts"><button class="btn" data-new="team">+ Teamlid</button></div></div><div class="subtabs"><button class="chip" data-tt="planning" aria-pressed="${UI.tt!=="analyse"}">Planning</button><button class="chip" data-tt="betaald" aria-pressed="${UI.tt==="betaald"}">Betalingen</button><button class="chip" data-tt="analyse" aria-pressed="${UI.tt==="analyse"}">Analyse</button></div>`;
   if(UI.tt==="analyse")return head+teamAnalysis();
+  if(UI.tt==="betaald")return head+teamPayView();
   return head+`
   ${T.length?T.map(m=>{const sh=shiftsOf(m);const up=sh.filter(b=>daysTo(b.datum)!==null&&daysTo(b.datum)>=0);const mo=sh.filter(b=>(b.datum||"").startsWith(ym));
    return `<section class="block"><h2>${esc(m.naam)}${m.code&&m.code!==m.naam?` <span style="font-family:var(--body);font-size:13px;color:var(--muted);font-weight:500">${esc(m.code)}</span>`:""} <span class="meta">${esc(m.rol||"")}${m.actief===false?" · niet actief":""}</span></h2>
-    <div class="tiles" style="margin-bottom:10px"><div class="tile"><div class="k">Komende shoots</div><div class="v">${up.length}</div></div><div class="tile"><div class="k">${cap(MAANDL[now().getMonth()])}</div><div class="v">${mo.reduce((a,b)=>a+hours(b),0)} u</div><div class="s">${mo.length} shoots</div></div><div class="tile"><div class="k">Toegang</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" data-invite="${m.id}">Uitnodiging</button><button class="btn ghost sm" data-edit="team:${m.id}">Bewerk</button></div></div></div>
+    <div class="tiles" style="margin-bottom:10px"><div class="tile"><div class="k">Komende shoots</div><div class="v">${up.length}</div></div><div class="tile"><div class="k">${cap(MAANDL[now().getMonth()])}</div><div class="v">${mo.reduce((a,b)=>a+hours(b),0)} u</div><div class="s">${mo.length} shoots</div></div><button class="tile tap" data-tt="betaald"><div class="k">Betaald ${now().getFullYear()}</div><div class="v">${eur(payOf(m,String(now().getFullYear())).tot)}</div><div class="s">bekijk betalingen ›</div></button><div class="tile"><div class="k">Toegang</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" data-invite="${m.id}">Uitnodiging</button><button class="btn ghost sm" data-edit="team:${m.id}">Bewerk</button></div></div></div>
     ${up.length?`<div class="list">${up.slice(0,6).map(b=>rowB(b,{noFlags:1})).join("")}</div>${up.length>6?`<p class="note">+ ${up.length-6} later</p>`:""}`:`<div class="empty">Nog geen shoots toegewezen. Open een boeking en vink ${esc(m.code||m.naam)} aan bij Team.</div>`}</section>`}).join(""):`<div class="empty">Nog geen teamleden.</div>`}
   <section class="block"><h2>Team-app</h2><div class="list"><div class="kv" style="grid-template-columns:1fr">
    <span>1. Open een boeking en vink bij <b>Team</b> aan wie er mee moet. Praktische info zet je bij <b>Notitie voor het team</b>.</span>
@@ -1451,6 +1479,7 @@ function openForm(col,id,preset,direct){
     if(col==="invoices"){o.regels=o.regelsTxt.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split("|");const amt=p.length>1?+(p.pop().replace(/[€\s]/g,"").replace(",",".")):0;const [oms,detail]=p.join("|").split(" — ");return{oms:oms.trim(),detail:(detail||"").trim(),bedrag:amt||0}});delete o.regelsTxt}
     if(col==="team"&&!id)o.sleutel=genKey();
     if(col==="invoices"&&!id&&preset&&preset._booking)o._booking=preset._booking;
+    if(col==="kas"&&!id&&preset&&preset.boeking)o.boeking=preset.boeking;
     const ok=await save(col,id,o);if(ok&&preset&&preset._lead){await db.doc("leads/"+preset._lead).update({status:"Geboekt"}).catch(()=>{})}
     if(ok)close()});
   setTimeout(()=>form.querySelector("input:not([type=checkbox]),select")?.focus(),60);
@@ -1579,10 +1608,12 @@ document.addEventListener("click",async e=>{
   if(e.target.closest("[data-goal]")){const {sc,close}=openSheet(`<form><h3>Maanddoel</h3><div class="f"><label for="f-goal">Hoeveel video-omzet wil je per maand halen? (€)</label><input id="f-goal" type="number" inputmode="decimal" value="${esc(S.settings.maandDoel||"")}"></div><div class="actions"><div></div><div><button type="button" class="btn ghost" data-close>Sluit</button><button class="btn">Bewaar</button></div></div></form>`);sc.querySelector("form").addEventListener("submit",async ev=>{ev.preventDefault();const g=+sc.querySelector("#f-goal").value||0;try{await db.doc("settings/finance").update({maandDoel:g});S.settings.maandDoel=g;toast("Bewaard");close();render()}catch(_){toast("Bewaren mislukt")}});return}
   const tt_=e.target.closest("[data-tt]");if(tt_){UI.tt=tt_.dataset.tt;return render()}
   const tay=e.target.closest("[data-tay]");if(tay){UI.taYear=tay.dataset.tay;return render()}
+  const payy=e.target.closest("[data-payy]");if(payy){UI.payYear=payy.dataset.payy;return render()}
+  const pn=e.target.closest("[data-paynew]");if(pn){const b=pn.dataset.payb?S.bookings.find(x=>x.id===pn.dataset.payb):null;return openForm("kas",null,Object.assign({soort:"Uit",datum:b&&b.datum||iso(now()),wie:pn.dataset.paynew,omschrijving:pn.dataset.paynew+(b?" – "+(b.klant||"")+" "+(b.event||"")+" ("+dShort(b.datum)+")":" – ")},b?{boeking:b.id}:{}))}
   if(e.target.closest("[data-endpreview]")){UI.preview=null;CREW.un.forEach(f=>{try{f()}catch(_){}});CREW.un=[];location.hash="team";return render()}
   if(e.target.closest("[data-crewlogout]")){lsSet(null);UI.crewErr="";watchCrew(null);return}
   const inv_=e.target.closest("[data-invite]");if(inv_)return openInvite(inv_.dataset.invite);
-  const t=e.target.closest("[data-edit],[data-new],[data-newb],[data-act],[data-bf],[data-yr],[data-mo],[data-klant],[data-tdel],[data-copy],[data-inv],[data-rcpt],[data-cal],[data-mpick],[data-day],[data-clearsel],[data-ff],[data-fy],[data-ay],[data-csv],#fab");if(!t)return;
+  const t=e.target.closest("[data-edit],[data-new],[data-newb],[data-act],[data-bf],[data-yr],[data-mo],[data-klant],[data-tdel],[data-copy],[data-inv],[data-rcpt],[data-payy],[data-paynew],[data-cal],[data-mpick],[data-day],[data-clearsel],[data-ff],[data-fy],[data-ay],[data-csv],#fab");if(!t)return;
   if(t.id==="fab"||t.dataset.act==="new")return openNew();
   if(t.dataset.act==="lost"){UI.lostOpen=!UI.lostOpen;return render()}
   if(t.dataset.edit){const [c,id]=t.dataset.edit.split(":");return openForm(c,id)}
