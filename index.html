@@ -16,6 +16,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=Poppins:wght@400;500;600&display=swap">
 <style>
+.next .nxi{all:unset;display:block;cursor:pointer;width:100%}.next.multi .nxi+.nxi{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.18)}.next.multi .ttl{font-size:clamp(20px,5vw,26px)}
+
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html,body{margin:0}body{font-size:14px}img{max-width:100%}[hidden]{display:none!important}
 /* Layout: app shell. Desktop = grouped sidebar + content column; phone = bottom tab bar + floating "+" */
 :root{
@@ -307,8 +309,7 @@ table.tbl{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;
 .list>.rowq:first-child{border-top:0}.rowq .row{border-top:0}
 .qbtn{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:7px 11px;margin-right:12px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;color:var(--ok)}
 .qbtn:disabled{opacity:.5}
-@media (max-width:640px){.next .nxi{all:unset;display:block;cursor:pointer;width:100%}.next.multi .nxi+.nxi{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.18)}.next.multi .ttl{font-size:clamp(20px,5vw,26px)}
-.vmini{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.vmini{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){.rowq{grid-template-columns:1fr}.rowq .qbtn{justify-self:end;margin:-6px 14px 12px 0}}
 .vmini{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 22px}
 .vmini a{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;text-decoration:none;color:var(--fg)}
