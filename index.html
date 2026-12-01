@@ -382,7 +382,7 @@ table.tbl{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;
 .bo-mont{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .bo-mont b{font-family:var(--display);font-size:20px}.bo-mont small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .paydet summary{list-style:none;cursor:pointer}.paydet summary::-webkit-details-marker{display:none}
-.paylist{padding:0 14px 10px 14px;display:grid;gap:4px}.paylist div{display:grid;grid-template-columns:52px 1fr auto;gap:8px;font-size:13px;color:var(--muted)}.paylist b{color:var(--fg);font-weight:500}
+.paylist .rc{padding:3px 10px;font-size:11px;margin-left:8px}.paylist{padding:0 14px 10px 14px;display:grid;gap:4px}.paylist div{display:grid;grid-template-columns:52px 1fr auto auto;align-items:center;gap:8px;font-size:13px;color:var(--muted)}.paylist b{color:var(--fg);font-weight:500}
 /* ---- invoice paper (always light, it's a printed document) ---- */
 .paper-wrap{overflow-x:auto;margin:0 -4px;padding:4px}
 .paper{background:#fff;color:#0F0F0F;border:1px solid #E4DACF;border-radius:6px;padding:32px;min-width:560px;font-family:"Poppins",system-ui,sans-serif;font-size:12px;line-height:1.5}
@@ -852,7 +852,7 @@ function teamPayBlock(){const P=(S.kas||[]).filter(k=>k.soort==="Uit"&&k.wie&&!/
   if(!P.length)return "";const by={};P.forEach(k=>{const n=k.wie.split(/[ (]/)[0];const o=by[n]=by[n]||{n,tot:0,items:[],ext:/extern/i.test(k.wie)};o.tot+=+k.bedrag||0;o.items.push(k)});
   const L=Object.values(by).sort((a,b)=>b.tot-a.tot);const tot=L.reduce((a,o)=>a+o.tot,0);
   return `<section class="block"><h2>Uitbetaald aan team <span class="meta">${eur(tot)} totaal</span></h2><div class="list">${L.map(o=>`<details class="paydet"><summary class="row two"><div class="main-t"><div class="t">${esc(o.n)}${o.ext?' <span style="color:var(--muted);font-weight:400">· extern</span>':""}</div><div class="d">${o.items.length} shoot${o.items.length>1?"s":""} · gemiddeld ${eur(o.tot/o.items.length)}</div></div><div class="amt"><b>${eur(o.tot)}</b></div></summary>
-    <div class="paylist">${sorted(o.items,"datum").map(k=>`<div><span>${dShort(k.datum)}</span><span>${esc((k.omschrijving||"").replace(/^[^–]*–\s*/,""))}</span><b>${eur(+k.bedrag||0)}</b></div>`).join("")}</div></details>`).join("")}</div>
+    <div class="paylist">${sorted(o.items,"datum").map(k=>`<div><span>${dShort(k.datum)}</span><span>${esc((k.omschrijving||"").replace(/^[^–]*–\s*/,""))}</span><b>${eur(+k.bedrag||0)}</b><button class="btn ghost rc" data-rcpt="${k.id}" title="Ontvangstbewijs om te laten tekenen">Briefje</button></div>`).join("")}</div></details>`).join("")}</div>
    <p class="note">Komt uit Kas & bank. Nieuwe betaling? Kas & bank › − Cash uit, en vul bij "Aan wie" de naam in.</p></section>`}
 function teamAnalysis(){const yr=UI.taYear||String(now().getFullYear());const T=S.team;
   const years=[...new Set(S.bookings.filter(b=>(b.team||[]).length).map(b=>(b.datum||"").slice(0,4)).filter(Boolean).concat([String(now().getFullYear())]))].sort();
@@ -1489,6 +1489,23 @@ function invoiceHTML(i){const T={NL:{inv:i.type||"Factuur",nr:"Factuurnummer",d:
    <div><div style="${lab}">${T.verm}</div>${T.vrij}<br><br>${T.pay}${i.extra?`<br><br>${esc(i.extra).replace(/\n/g,"<br>")}`:""}</div></div>
   <div style="text-align:center;margin-top:24px;color:#7A6C5F;font-size:10.5px">${T.dank}<br>${CO.naam} · ${CO.adres}, ${CO.plaats} · ${CO.ond} · ${CO.web}</div>`}
 function invDoc(i){return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(i.type||"Factuur")} ${esc(i.nummer)} – ${esc(i.klant)}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600&family=Poppins:wght@400;500;600&display=swap"><style>@page{size:A4;margin:16mm}body{margin:0;background:#fff;color:#0F0F0F;font-family:Poppins,system-ui,sans-serif;font-size:12px;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}.p{max-width:760px;margin:24px auto;padding:0 8px}</style></head><body><div class="p">${invoiceHTML(i)}</div><script>document.fonts&&document.fonts.ready.then(()=>setTimeout(()=>print(),300))<\/script></body></html>`}
+function rcptDoc(k){const first=(k.wie||"").split(/[ (]/)[0];const tm=(S.team||[]).find(x=>(x.naam||"").toLowerCase().startsWith(first.toLowerCase()));const naam=tm?tm.naam:(k.wie||"");
+  const wat=(k.omschrijving||"").replace(/^[^–]*–\s*/,"")||"Hulp bij opdracht";const nr="OB-"+(k.datum||"").replace(/-/g,"")+"-"+String(k.id).slice(-4);
+  return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Ontvangstbewijs ${esc(naam)} ${esc(k.datum||"")}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Poppins:wght@400;500;600&display=swap"><style>@page{size:A4;margin:18mm}body{margin:0;color:#0F0F0F;font-family:Poppins,system-ui,sans-serif;font-size:12.5px;line-height:1.55;-webkit-print-color-adjust:exact;print-color-adjust:exact}.p{max-width:720px;margin:24px auto;padding:0 8px}
+  .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.5px solid #0F0F0F;padding-bottom:10px}.hd h1{font-family:Lora,serif;font-weight:600;font-size:24px;letter-spacing:.02em;margin:0}.hd small{display:block;font-size:8.5px;letter-spacing:.18em;color:#7A6C5F;text-transform:uppercase}.hd .t{font-family:Lora,serif;font-size:20px}
+  .box{background:#F3ECE4;border-radius:6px;padding:12px 14px;margin:18px 0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.box span{display:block;font-size:8px;letter-spacing:.14em;color:#7A6C5F;text-transform:uppercase}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:8px 0 18px}.lbl{font-size:8.5px;letter-spacing:.16em;color:#7A6C5F;text-transform:uppercase;margin-bottom:3px}
+  table{width:100%;border-collapse:collapse;margin-top:6px}th{font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:#7A6C5F;text-align:left;border-bottom:1.5px solid #0F0F0F;padding:6px 4px}td{padding:10px 4px;border-bottom:1px solid #E8E0D6}.r{text-align:right}
+  .tot{display:flex;justify-content:flex-end;margin-top:12px}.tot div{background:#0F0F0F;color:#fff;border-radius:6px;padding:10px 16px;min-width:220px;display:flex;justify-content:space-between;gap:20px}.tot b{font-size:16px}
+  .dec{margin-top:22px;color:#3a332d}.sig{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}.sig div{border-top:1px solid #0F0F0F;padding-top:6px;font-size:11px;color:#5a5048}</style></head><body><div class="p">
+  <div class="hd"><div><h1>PRIME MOMENTS</h1><small>Cinematic videography · Limburg</small></div><div class="t">Ontvangstbewijs</div></div>
+  <div class="box"><div><span>Nummer</span><b>${esc(nr)}</b></div><div><span>Datum betaling</span>${esc(dl_(k.datum))}</div><div><span>Betaald via</span>${/bank/i.test(k.via||"")?"Overschrijving":"Cash"}</div></div>
+  <div class="two"><div><div class="lbl">Betaald door</div><b>${esc(CO.naam)}</b><br>${esc(CO.adres)}<br>${esc(CO.plaats)}<br>Ondernemingsnr. ${esc(CO.ond)}</div><div><div class="lbl">Ontvanger</div><b>${esc(naam)}</b><br>Adres: ..................................................<br>Rijksregisternr.: ...................................</div></div>
+  <table><thead><tr><th>Omschrijving</th><th class="r">Bedrag</th></tr></thead><tbody><tr><td>Vergoeding voor occasionele hulp – ${esc(wat)}</td><td class="r">${eur(+k.bedrag||0,1)}</td></tr></tbody></table>
+  <div class="tot"><div><span>Totaal ontvangen</span><b>${eur(+k.bedrag||0,1)}</b></div></div>
+  <p class="dec">Ondergetekende verklaart bovenstaand bedrag ontvangen te hebben van ${esc(CO.naam)} als vergoeding voor occasionele, niet-regelmatige hulp bij bovenvermelde opdracht. Ondergetekende is student en ontvangt het Groeipakket.</p>
+  <div class="sig"><div>Handtekening ontvanger<br><br><br>${esc(naam)}</div><div>Handtekening ${esc(CO.naam)}<br><br><br>Hatice Kulak</div></div>
+  </div><script>document.fonts&&document.fonts.ready.then(()=>setTimeout(()=>print(),300))<\/script></body></html>`}
 function printInvoice(i){const w=window.open("","_blank");if(!w){toast("Sta pop-ups toe om de PDF te maken");return}w.document.open();w.document.write(invDoc(i));w.document.close()}
 async function bookingPaid(i){const b=i._booking&&S.bookings.find(x=>x.id===i._booking);if(!b)return;const u={};
   if(i.type==="Voorschotfactuur"){u.ontvangen=(+b.ontvangen||0)+invTotal(i);u.betaling="Voorschot";if(b.status==="Gereserveerd")u.status="Bevestigd"}
@@ -1565,7 +1582,7 @@ document.addEventListener("click",async e=>{
   if(e.target.closest("[data-endpreview]")){UI.preview=null;CREW.un.forEach(f=>{try{f()}catch(_){}});CREW.un=[];location.hash="team";return render()}
   if(e.target.closest("[data-crewlogout]")){lsSet(null);UI.crewErr="";watchCrew(null);return}
   const inv_=e.target.closest("[data-invite]");if(inv_)return openInvite(inv_.dataset.invite);
-  const t=e.target.closest("[data-edit],[data-new],[data-newb],[data-act],[data-bf],[data-yr],[data-mo],[data-klant],[data-tdel],[data-copy],[data-inv],[data-cal],[data-mpick],[data-day],[data-clearsel],[data-ff],[data-fy],[data-ay],[data-csv],#fab");if(!t)return;
+  const t=e.target.closest("[data-edit],[data-new],[data-newb],[data-act],[data-bf],[data-yr],[data-mo],[data-klant],[data-tdel],[data-copy],[data-inv],[data-rcpt],[data-cal],[data-mpick],[data-day],[data-clearsel],[data-ff],[data-fy],[data-ay],[data-csv],#fab");if(!t)return;
   if(t.id==="fab"||t.dataset.act==="new")return openNew();
   if(t.dataset.act==="lost"){UI.lostOpen=!UI.lostOpen;return render()}
   if(t.dataset.edit){const [c,id]=t.dataset.edit.split(":");return openForm(c,id)}
@@ -1579,6 +1596,7 @@ document.addEventListener("click",async e=>{
   if(t.dataset.yr){UI.year=t.dataset.yr;UI.month=null;return render()}
   if(t.dataset.mo){const i=+t.dataset.mo;UI.month=UI.month===i?null:i;return render()}
   if(t.dataset.mpick!==undefined){return monthPicker()}
+  if(t.dataset.rcpt){const k=(S.kas||[]).find(x=>x.id===t.dataset.rcpt);if(!k)return;const w=window.open("","_blank");if(!w){toast("Sta pop-ups toe om het briefje te maken");return}w.document.open();w.document.write(rcptDoc(k));w.document.close();return}
   if(t.dataset.cal!==undefined){const d=+t.dataset.cal;if(!d){const n=now();UI.cal=[n.getFullYear(),n.getMonth()];UI.calSel=iso(n)}else{let [y,m]=UI.cal;m+=d;if(m<0){m=11;y--}if(m>11){m=0;y++}UI.cal=[y,m];UI.calSel=null}return render()}
   if(t.dataset.day){const ds=t.dataset.day;const d=pd(ds);if(d.getMonth()!==UI.cal[1])UI.cal=[d.getFullYear(),d.getMonth()];UI.calSel=UI.calSel===ds?null:ds;return render()}
   if(t.hasAttribute("data-clearsel")){e.preventDefault();UI.calSel=null;return render()}
