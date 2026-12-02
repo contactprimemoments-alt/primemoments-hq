@@ -1407,7 +1407,8 @@ function contactLinks(c){c=c||"";const out={};const ph=(c.match(/\+?\d[\d\s./-]{
 const segRow=(k,opts,v)=>`<div class="chips qseg">${opts.map(o=>`<button type="button" class="chip" data-qs="${k}" data-v="${esc(o)}" aria-pressed="${o===v}">${esc(o)}</button>`).join("")}</div>`;
 function relatedOf(b){const nk=x=>(x||"").toLowerCase().replace(/[^a-zçğıöşü&]+/g," ").trim();const ph=x=>{const m=(x||"").replace(/[^\d+]/g,"").match(/(\d{8,})/);return m?m[1].slice(-9):""};
   const k=nk(b.klant),p=ph(b.contact),n=nk(b.namen);
-  return sorted(S.bookings.filter(x=>x.status!=="Geannuleerd"&&(x.id===b.id||(k&&nk(x.klant)===k)||(p&&ph(x.contact)===p)||(n&&n.includes("&")&&nk(x.namen)===n))),"datum")}
+  const c=nk(b.contact);
+  return sorted(S.bookings.filter(x=>x.status!=="Geannuleerd"&&(x.id===b.id||(p&&ph(x.contact)===p)||(k&&nk(x.klant)===k&&(!c||!nk(x.contact)||nk(x.contact)===c))||(n&&n.includes("&")&&nk(x.namen)===n))),"datum")}
 function openBooking(id){const get=()=>S.bookings.find(x=>x.id===id);if(!get())return;let showP=false;
   const html=()=>{window.__noPriv=showP?1:0;try{return html_()}finally{window.__noPriv=0}};
   const html_=()=>{const b=get();if(!b)return "";const rel=relatedOf(b);const d=pd(b.datum);const L=contactLinks(b.contact);const fl=flags(b);
