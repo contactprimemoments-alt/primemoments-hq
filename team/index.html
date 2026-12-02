@@ -236,12 +236,13 @@ function requestForm(ds){const M=mine();const sc=document.createElement("div");s
     <div><label for="q-start">Van</label><input id="q-start" type="time"></div><div><label for="q-eind">Tot</label><input id="q-eind" type="time"></div>
     <div class="full"><label for="q-loc">Locatie</label><input id="q-loc" maxlength="200"></div>
     <div class="full"><label for="q-contact">Contact klant (tel / Instagram)</label><input id="q-contact" maxlength="120"></div>
+    <div><label for="q-foto">Prijs fotografie (€)</label><input id="q-foto" type="number" inputmode="decimal" min="0" step="1" placeholder="bv. 450"></div><div><label for="q-video">Prijs video (€)</label><input id="q-video" type="number" inputmode="decimal" min="0" step="1" placeholder="als afgesproken"></div>
     <div class="full"><label for="q-not">Extra info voor Hatice</label><textarea id="q-not" maxlength="600" placeholder="bv. ze willen video en foto, budget, aantal uur…"></textarea></div>
     <div class="full acts" style="margin-top:4px"><button class="btn" type="submit">Verstuur naar Hatice</button><button class="btn ghost" type="button" data-close>Annuleer</button></div></form></div>`;
   document.body.appendChild(sc);
   sc.addEventListener("click",e=>{if(e.target===sc||e.target.closest("[data-close]"))sc.remove()});
   sc.querySelector("#reqform").addEventListener("submit",async e=>{e.preventDefault();const b=sc.querySelector("[type=submit]");b.disabled=true;b.textContent="Versturen…";const v=id=>sc.querySelector(id).value.trim();
-    const {data:r}=await SB.rpc("team_booking_request",{p_code:code,p_by:M.me.id,p_datum:ds,p_start:v("#q-start"),p_eind:v("#q-eind"),p_klant:v("#q-klant"),p_event:v("#q-event"),p_locatie:v("#q-loc"),p_contact:v("#q-contact"),p_notitie:v("#q-not")});
+    const {data:r}=await SB.rpc("team_booking_request",{p_code:code,p_by:M.me.id,p_datum:ds,p_start:v("#q-start"),p_eind:v("#q-eind"),p_klant:v("#q-klant"),p_event:v("#q-event"),p_locatie:v("#q-loc"),p_contact:v("#q-contact"),p_notitie:v("#q-not"),p_foto:v("#q-foto")===""?null:+v("#q-foto"),p_video:v("#q-video")===""?null:+v("#q-video")});
     sc.remove();toast(r&&r.ok?"Verstuurd! Hatice ziet je aanvraag nu.":"Lukt niet: "+((r&&r.error)||"geen verbinding"));load()})}
 function viewPast(M){const {me,past}=M;return `<div class="sh" style="margin-top:4px"><h2>Voorbije shoots</h2><span>${past.length}</span></div>${past.length?`<div class="cards">${past.map(x=>card(x,me)).join("")}</div>`:`<div class="empty">Nog geen voorbije shoots.</div>`}`}
 
