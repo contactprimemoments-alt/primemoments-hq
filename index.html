@@ -943,9 +943,9 @@ V.team=()=>{const ym=iso(now()).slice(0,7);const T=[...S.team].sort((a,b)=>(b.ac
     ${up.length?`<div class="list">${up.slice(0,6).map(b=>rowB(b,{noFlags:1})).join("")}</div>${up.length>6?`<p class="note">+ ${up.length-6} later</p>`:""}`:`<div class="empty">Nog geen shoots toegewezen. Open een boeking en vink ${esc(m.code||m.naam)} aan bij Team.</div>`}</section>`}).join(""):`<div class="empty">Nog geen teamleden.</div>`}
   <section class="block"><h2>Team-app</h2><div class="list"><div class="kv" style="grid-template-columns:1fr">
    <span>1. Open een boeking en vink bij <b>Team</b> aan wie er mee moet. Praktische info zet je bij <b>Notitie voor het team</b>.</span>
-   <span>2. Tik op <b>Uitnodiging</b> en stuur het bericht via WhatsApp: daarin staan de link naar de team-app en de teamcode.</span>
-   <span>3. In de team-app tikken ze op hun naam en zien ze hun shoots en uren. Geen prijzen, geen facturen, geen telefoonnummers van klanten.</span>
-  </div></div><p class="note">Teamcode: <b>${esc(S.settings.teamCode||"–")}</b> · <a href="${TEAM_URL}" target="_blank" rel="noopener">open de team-app</a></p></section>`};
+   <span>2. Tik op <b>Uitnodiging</b> en stuur het bericht via WhatsApp: daarin staan de link en een <b>persoonlijke code</b>.</span>
+   <span>3. Met die code ziet iemand alleen de eigen shoots en uren. Niet die van de anderen, geen prijzen, geen facturen.</span>
+  </div></div><p class="note">Elk teamlid heeft een eigen code · <a href="${TEAM_URL}" target="_blank" rel="noopener">open de team-app</a></p></section>`};
 function copyBtnHandler(sc){sc.addEventListener("click",async e=>{const b=e.target.closest("[data-cp]");if(!b)return;const el=sc.querySelector("#"+b.dataset.cp);try{await navigator.clipboard.writeText(el.textContent);toast("Gekopieerd")}catch(_){const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);toast("Geselecteerd, kopieer met je toetsenbord")}})}
 function openGcal(){const url=S.settings.feedToken?`${FEED_URL}?token=${S.settings.feedToken}`:"";
   const {sc}=openSheet(`<h3>Koppelen aan Google Agenda</h3><p class="sub">Al je boekingen, aanvragen en verlof komen automatisch in een aparte agenda "Prime Moments HQ", met prijzen, team en details.</p>
@@ -957,19 +957,22 @@ function openGcal(){const url=S.settings.feedToken?`${FEED_URL}?token=${S.settin
     <span><b>Goed om te weten:</b> Google haalt de agenda zelf op, meestal om de paar uur. Een wijziging staat dus niet meteen in Google, maar wel meteen hier in je HQ. Zet vanaf nu je boekingen alleen nog in je HQ, anders staan ze dubbel.</span>
    </div><p class="note">Deel deze link met niemand: wie hem heeft, ziet je volledige agenda met prijzen.</p>
    <div class="actions"><div></div><div><button class="btn ghost" data-close>Sluit</button></div></div>`);copyBtnHandler(sc)}
-function openInvite(id){const m=S.team.find(x=>x.id===id);if(!m)return;const code=S.settings.teamCode||"–";
+const newPers=()=>{const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";const r=new Uint8Array(8);crypto.getRandomValues(r);return [...r].map(x=>A[x%A.length]).join("")};
+async function openInvite(id){const m=S.team.find(x=>x.id===id);if(!m)return;
+  if(!m.persCode){const nc=newPers();try{await db.doc("team/"+m.id).update({persCode:nc});m.persCode=nc}catch(_){return toast("Code aanmaken mislukt")}}
+  const code=m.persCode;
   const feed=m.feedToken?`${FEED_URL}?m=${m.id}&token=${m.feedToken}`:"";
-  const msg=`Hoi ${(m.naam||"").split(" ")[0]}! Vanaf nu vind je je planning voor Prime Moments in onze team-app.\n\n1. Open: ${TEAM_URL}\n2. Geef de teamcode in: ${code}\n3. Tik op je naam\n\nTip: zet de pagina op je beginscherm (Delen › Zet op beginscherm), dan werkt ze als een app.`+(feed?`\n\nWil je je shoots ook automatisch in de agenda van je gsm?\niPhone: Instellingen › Agenda › Accounts › Voeg account toe › Andere › Voeg agenda-abonnement toe, en plak deze link:\n${feed}\nGoogle Agenda: calendar.google.com › Andere agenda's › + › Via URL, en plak dezelfde link.`:"")+` – Hatice`;
-  const {sc,close}=openSheet(`<h3>Uitnodiging voor ${esc(m.naam)}</h3><p class="sub">Eén teamcode voor het hele team. Wie de code heeft, ziet de planning (zonder prijzen).</p>
+  const msg=`Hoi ${(m.naam||"").split(" ")[0]}! Vanaf nu vind je je planning voor Prime Moments in onze team-app.\n\n1. Open: ${TEAM_URL}\n2. Geef je persoonlijke code in: ${code}\n\nDeze code is alleen voor jou, deel hem met niemand.\n\nTip: zet de pagina op je beginscherm (Delen › Zet op beginscherm), dan werkt ze als een app.`+(feed?`\n\nWil je je shoots ook automatisch in de agenda van je gsm?\niPhone: Instellingen › Agenda › Accounts › Voeg account toe › Andere › Voeg agenda-abonnement toe, en plak deze link:\n${feed}\nGoogle Agenda: calendar.google.com › Andere agenda's › + › Via URL, en plak dezelfde link.`:"")+` – Hatice`;
+  const {sc,close}=openSheet(`<h3>Uitnodiging voor ${esc(m.naam)}</h3><p class="sub">Persoonlijke code van ${esc((m.naam||"").split(" ")[0])}. Hiermee ziet ze/hij alleen de eigen shoots, niet die van de anderen.</p>
    <div class="codebox">${esc(code)}</div>
    <p class="note" style="margin:14px 0 6px">Bericht om te sturen</p><div class="msgbox" id="inv-msg">${esc(msg)}</div>
-   <div class="actions"><div><button class="btn" data-copymsg>Kopieer bericht</button><a class="btn ghost" href="${TEAM_URL}" target="_blank" rel="noopener">Open team-app</a></div><div><button class="btn danger" data-rekey>Nieuwe teamcode</button><button class="btn ghost" data-close>Sluit</button></div></div>`);
+   <div class="actions"><div><button class="btn" data-copymsg>Kopieer bericht</button><a class="btn ghost" href="${TEAM_URL}" target="_blank" rel="noopener">Open team-app</a></div><div><button class="btn danger" data-rekey>Nieuwe code</button><button class="btn ghost" data-close>Sluit</button></div></div>`);
   let armed=false;
   sc.addEventListener("click",async e=>{
     if(e.target.closest("[data-copymsg]")){const el=$("#inv-msg");try{await navigator.clipboard.writeText(el.textContent);toast("Gekopieerd, plak het in WhatsApp")}catch(_){const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);toast("Geselecteerd, kopieer met je toetsenbord")}}
-    const rk=e.target.closest("[data-rekey]");if(rk){if(!armed){armed=true;rk.textContent="Iedereen moet dan de nieuwe code ingeven. Zeker?";return}
-      const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";const r=new Uint8Array(6);crypto.getRandomValues(r);const nc=[...r].map(x=>A[x%A.length]).join("");
-      try{await db.doc("settings/team").set({teamCode:nc});S.settings.teamCode=nc;toast("Nieuwe teamcode: "+nc);close();setTimeout(()=>openInvite(id),300)}catch(_){toast("Bewaren mislukt")}}
+    const rk=e.target.closest("[data-rekey]");if(rk){if(!armed){armed=true;rk.textContent=`De oude code van ${(m.naam||"").split(" ")[0]} stopt dan. Zeker?`;return}
+      const nc=newPers();
+      try{await db.doc("team/"+m.id).update({persCode:nc});m.persCode=nc;toast("Nieuwe code: "+nc);close();setTimeout(()=>openInvite(id),300)}catch(_){toast("Bewaren mislukt")}}
   })}
 /* --- sync bookings -> crew/<code>/... (owner only) --- */
 let syncing=false,syncAgain=false,syncT=null;const synced={};

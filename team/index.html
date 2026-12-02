@@ -152,8 +152,8 @@ let avM=null,avSel=null;let DATA=null,code=ls.get("pm-team-code"),who=ls.get("pm
 async function load(){if(!code){DATA=null;return render()}
   const {data,error}=await SB.rpc("team_schedule",{p_code:code});
   if(error){err="Geen verbinding. Probeer opnieuw.";if(!DATA)return render();return}
-  if(!data){err="Deze teamcode klopt niet. Vraag Hatice om de juiste code.";code=null;ls.set("pm-team-code",null);DATA=null;return render()}
-  DATA=data;err="";render()}
+  if(!data){err="Deze code werkt niet (meer). Vraag Hatice je persoonlijke code.";code=null;ls.set("pm-team-code",null);DATA=null;return render()}
+  DATA=data;err="";who=data.me||null;ls.set("pm-team-who",who);render()}
 
 const mine=()=>{const me=(DATA.team||[]).find(m=>m.id===who);if(!me)return null;
   const all=(DATA.shifts||[]).filter(s=>(s.team||[]).includes(me.id)).sort((a,b)=>(a.datum||"9999").localeCompare(b.datum||"9999")||(a.start||"").localeCompare(b.start||""));
@@ -161,7 +161,7 @@ const mine=()=>{const me=(DATA.team||[]).find(m=>m.id===who);if(!me)return null;
 const SW=()=>DATA.swaps||[];
 const nameOf=id=>(((DATA.team||[]).find(m=>m.id===id)||{}).naam||"iemand").split(" ")[0];
 const openFrom=(x,me)=>SW().find(w=>w.booking===x.id&&w.from===me.id&&w.status==="open");
-const forMe=(M)=>SW().filter(w=>w.status==="open"&&(DATA.shifts||[]).some(x=>x.id===w.booking)&&w.from!==M.me.id&&(w.to===M.me.id||(!w.to&&!M.all.some(x=>x.id===w.booking))));
+const forMe=(M)=>SW().filter(w=>w.status==="open"&&w.from!==M.me.id&&(w.to===M.me.id||(!w.to&&!M.all.some(x=>x.id===w.booking))));
 const fmtD=s=>{const d=pd(s);return d?d.toLocaleDateString("nl-BE",{weekday:"short",day:"numeric",month:"short"}):"datum volgt"};
 const others=(x,me)=>(x.team||[]).filter(id=>id!==me.id).map(id=>((DATA.team||[]).find(m=>m.id===id)||{}).naam).filter(Boolean).map(n=>n.split(" ")[0]);
 const initials=m=>esc((m.code||m.naam||"?").slice(0,2).toUpperCase());
@@ -246,14 +246,14 @@ function requestForm(ds){const M=mine();const sc=document.createElement("div");s
 function viewPast(M){const {me,past}=M;return `<div class="sh" style="margin-top:4px"><h2>Voorbije shoots</h2><span>${past.length}</span></div>${past.length?`<div class="cards">${past.map(x=>card(x,me)).join("")}</div>`:`<div class="empty">Nog geen voorbije shoots.</div>`}`}
 
 function render(){const A=$("#app"),T=$("#tabs");
-  if(!code){T.hidden=true;A.innerHTML=`<div class="hdr"><span class="logo">PRIMEMOMENTS<i></i></span><span class="eyebrow">Team</span></div><form class="box" id="codeform"><h1 style="font-size:26px">Welkom bij het team</h1><p class="note">Geef de teamcode in die je van Hatice kreeg. Dat moet maar één keer op deze gsm.</p><input id="c" autocomplete="off" maxlength="12" required placeholder="••••••" aria-label="Teamcode"><button class="btn" style="width:100%">Verder</button>${err?`<p class="note" style="color:var(--bad)">${esc(err)}</p>`:""}</form>`;
+  if(!code){T.hidden=true;A.innerHTML=`<div class="hdr"><span class="logo">PRIMEMOMENTS<i></i></span><span class="eyebrow">Team</span></div><form class="box" id="codeform"><h1 style="font-size:26px">Welkom bij het team</h1><p class="note">Geef je persoonlijke code in die je van Hatice kreeg. Dat moet maar één keer op deze gsm. Deel je code met niemand.</p><input id="c" autocomplete="off" maxlength="12" required placeholder="••••••" aria-label="Persoonlijke code"><button class="btn" style="width:100%">Verder</button>${err?`<p class="note" style="color:var(--bad)">${esc(err)}</p>`:""}</form>`;
     $("#codeform").addEventListener("submit",e=>{e.preventDefault();code=$("#c").value.trim().toUpperCase();ls.set("pm-team-code",code);A.innerHTML=`<div class="empty">Laden…</div>`;load()});return}
   if(!DATA){T.hidden=true;A.innerHTML=`<div class="empty">${esc(err||"Laden…")}</div>`;return}
   const M=mine();
-  if(!M){T.hidden=true;const TM=DATA.team||[];A.innerHTML=`<div class="hdr"><span class="logo">PRIMEMOMENTS<i></i></span><span class="eyebrow">Team</span></div><h1 style="font-size:28px">Wie ben jij?</h1><p class="note">Tik op je naam. Je gsm onthoudt dat.</p><div class="names">${TM.map(m=>{const n=(DATA.shifts||[]).filter(s=>(s.team||[]).includes(m.id)&&(daysTo(s.datum)===null||daysTo(s.datum)>=0)).length;return `<button class="name" data-who="${esc(m.id)}"><span class="av">${initials(m)}</span><span><b>${esc(m.naam)}</b><span>${esc(m.rol||"")} · ${n} ${n===1?"shoot":"shoots"} gepland</span></span></button>`}).join("")}</div>`;return}
+  if(!M){T.hidden=true;code=null;ls.set("pm-team-code",null);err="Deze code werkt niet (meer). Vraag Hatice je persoonlijke code.";return render()}
   const {me}=M;
   T.hidden=false;const nreq=forMe(M).length;const isFoto=/fotograaf/i.test(me.rol||"");T.innerHTML=[["plan","Planning"+(nreq?` (${nreq})`:"")],["kal","Kalender"],...(isFoto?[["beschik","Hatice"]]:[]),["uren","Uren"],["voorbij","Voorbij"]].map(([k,l])=>`<button class="tab" data-tab="${k}" ${tab===k?'aria-current="page"':""}>${ico(k)}<span>${l}</span></button>`).join("");
-  const head=`<div class="hdr"><button class="me" data-switch aria-label="Andere persoon kiezen"><span class="av">${initials(me)}</span><span><b>Hoi ${esc((me.naam||"").split(" ")[0])}</b><span>${new Date().toLocaleDateString("nl-BE",{weekday:"long",day:"numeric",month:"long"})}</span></span></button><span class="logo">PRIMEMOMENTS<i></i></span></div>`;
+  const head=`<div class="hdr"><button class="me" data-logout aria-label="Afmelden op deze gsm"><span class="av">${initials(me)}</span><span><b>Hoi ${esc((me.naam||"").split(" ")[0])}</b><span>${new Date().toLocaleDateString("nl-BE",{weekday:"long",day:"numeric",month:"long"})}</span></span></button><span class="logo">PRIMEMOMENTS<i></i></span></div>`;
   A.innerHTML=head+(tab==="beschik"?viewAvail(M):tab==="kal"?viewCal(M):tab==="uren"?viewUren(M):tab==="voorbij"?viewPast(M):viewPlan(M))}
 
 function detail(id){const x=(DATA.shifts||[]).find(s=>s.id===id);if(!x)return;const M=mine();const TM=DATA.team||[];const d=pd(x.datum);
@@ -292,14 +292,13 @@ document.addEventListener("click",e=>{
   const sh=e.target.closest("[data-shift]");if(sh&&!e.target.closest(".sheet"))return detail(sh.dataset.shift);
   const ac=e.target.closest("[data-acc]");if(ac){const M=mine();ac.disabled=true;SB.rpc("team_swap_answer",{p_code:code,p_swap:ac.dataset.acc,p_by:M.me.id,p_accept:true}).then(({data:r})=>{toast(r&&r.ok?"Top, de shoot staat nu bij jou":"Lukt niet meer: iemand anders was sneller of het verzoek is ingetrokken");load()});return}
   const de=e.target.closest("[data-dec]");if(de){const M=mine();de.disabled=true;SB.rpc("team_swap_answer",{p_code:code,p_swap:de.dataset.dec,p_by:M.me.id,p_accept:false}).then(()=>{toast("Doorgegeven dat je niet kan");load()});return}
-  const w=e.target.closest("[data-who]");if(w){who=w.dataset.who;ls.set("pm-team-who",who);tab="plan";render();scrollTo(0,0);return}
-  const t=e.target.closest("[data-tab]");if(t){tab=t.dataset.tab;calSel=null;render();scrollTo(0,0);return}
+    const t=e.target.closest("[data-tab]");if(t){tab=t.dataset.tab;calSel=null;render();scrollTo(0,0);return}
   const c=e.target.closest("[data-cal]");if(c){let [y,m]=calM;m+=+c.dataset.cal;if(m<0){m=11;y--}if(m>11){m=0;y++}calM=[y,m];calSel=null;return render()}
   const av=e.target.closest("[data-av]");if(av){avSel=avSel===av.dataset.av?null:av.dataset.av;return render()}
   const ac2=e.target.closest("[data-avcal]");if(ac2){let [y,m]=avM;m+=+ac2.dataset.avcal;if(m<0){m=11;y--}if(m>11){m=0;y++}avM=[y,m];avSel=null;return render()}
   const nr=e.target.closest("[data-newreq]");if(nr)return requestForm(nr.dataset.newreq);
   const dd=e.target.closest("[data-day]");if(dd){calSel=calSel===dd.dataset.day?null:dd.dataset.day;return render()}
-  if(e.target.closest("[data-switch]")){who=null;ls.set("pm-team-who",null);render()}});
+  const lo=e.target.closest("[data-logout]");if(lo){if(!lo.dataset.armed){lo.dataset.armed=1;toast("Tik nog eens om af te melden");setTimeout(()=>delete lo.dataset.armed,3000);return}code=null;who=null;ls.set("pm-team-code",null);ls.set("pm-team-who",null);DATA=null;render()}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&code)load()});
 setInterval(()=>{if(!document.hidden&&code)load()},120000);
 load();
