@@ -913,8 +913,20 @@ const fn_=x=>(x||"").trim().split(/[ (]/)[0].toLowerCase();
 function payOf(m,yr){const keys=[fn_(m.naam),(m.code||"").toLowerCase()].filter(Boolean);
   const items=sorted((S.kas||[]).filter(k=>k.soort==="Uit"&&k.wie&&keys.includes(fn_(k.wie))&&(!yr||(k.datum||"").startsWith(yr))),"datum").reverse();
   return {items,tot:items.reduce((a,k)=>a+(+k.bedrag||0),0)}}
+function fotoOf(b){const m=(b.team||[]).map(id=>S.team.find(x=>x.id===id)).find(x=>x&&/foto/i.test(x.rol||""));if(m)return m.naam;
+  const t=(b.fotograaf||"").split(/[(–-]/)[0].trim();return !t||/^(ja|nee|neen)$/i.test(t)?"Nog te bepalen":t}
+function fotoView(yr){const td=iso(now());const B=S.bookings.filter(b=>+b.foto>0&&b.status!=="Geannuleerd"&&b.status!=="On hold");
+  const Y=B.filter(b=>(b.datum||"").startsWith(yr));if(!B.length)return "";
+  const g={};Y.forEach(b=>{const n=fotoOf(b);(g[n]=g[n]||{n,done:0,plan:0,items:[]});g[n][b.datum<td?"done":"plan"]+=+b.foto;g[n].items.push(b)});
+  const G=Object.values(g).sort((a,b)=>(b.done+b.plan)-(a.done+a.plan));const all={};B.forEach(b=>{const n=fotoOf(b);all[n]=(all[n]||0)+(+b.foto)});
+  const tD=G.reduce((a,x)=>a+x.done,0),tP=G.reduce((a,x)=>a+x.plan,0);
+  return `<div class="tile" style="margin:18px 0 10px"><div class="k">Fotografie ${yr}: wat de fotografen verdienen</div><div class="v">${eur(tD+tP)}</div><div class="s">${eur(tD)} al gedaan · ${eur(tP)} nog gepland${G.length?" · "+G.map(x=>esc(x.n.split(" ")[0])+" "+eur(x.done+x.plan)).join(" · "):""}</div></div>
+  ${G.length?G.map(x=>`<details class="block pcard popen"><summary style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><span><b>${esc(x.n)}</b> <span class="d" style="color:var(--muted);font-size:13px">${x.items.length} shoot${x.items.length===1?"":"s"} · ${eur(x.done)} gedaan · ${eur(x.plan)} gepland</span></span><b>${eur(x.done+x.plan)}</b></summary>
+    <div class="plist">${sorted(x.items).map(b=>`<div class="prow"><button class="pmain" data-edit="bookings:${b.id}"><span class="pd">${dm_(b.datum)}</span><span class="pw">${esc(b.klant||"")}${b.event?" · "+esc(b.event):""}${b.datum>=td?" · gepland":""}</span></button><b>${eur(+b.foto)}</b><span></span></div>`).join("")}</div>
+    <p class="note">Sinds de start in totaal: ${eur(all[x.n]||0)}</p></details>`).join(""):`<div class="empty">Geen fotografie in ${yr}.</div>`}
+  <p class="note">Op basis van de fotografieprijs in je boekingen. De fotograaf is wie met rol Fotograaf in het team van de boeking staat, anders wat bij Fotograaf ingevuld is. Dit is geen omzet van jou.</p>`}
 function teamPayView(){const yr=UI.payYear||String(now().getFullYear());const td=iso(now());
-  const years=[...new Set((S.kas||[]).filter(k=>k.soort==="Uit"&&k.wie).map(k=>(k.datum||"").slice(0,4)).filter(Boolean).concat([String(now().getFullYear())]))].sort();
+  const years=[...new Set((S.kas||[]).filter(k=>k.soort==="Uit"&&k.wie).map(k=>(k.datum||"").slice(0,4)).concat(S.bookings.filter(b=>+b.foto>0).map(b=>(b.datum||"").slice(0,4))).filter(Boolean).concat([String(now().getFullYear())]))].sort();
   const T=S.team.filter(m=>m.actief!==false||payOf(m,yr).items.length);
   const known=new Set(T.flatMap(m=>[fn_(m.naam),(m.code||"").toLowerCase()]));
   const ext=sorted((S.kas||[]).filter(k=>k.soort==="Uit"&&k.wie&&(k.datum||"").startsWith(yr)&&!known.has(fn_(k.wie))&&!/privé|prive|mama|papa/i.test(k.wie)),"datum").reverse();
@@ -924,6 +936,7 @@ function teamPayView(){const yr=UI.payYear||String(now().getFullYear());const td
   const row=k=>`<div class="prow"><button class="pmain" data-edit="kas:${k.id}"><span class="pd">${dm_(k.datum)}</span><span class="pw">${esc((k.omschrijving||"").replace(/^[^–]*–\s*/,"")||"Betaling")}</span></button><b>${eur(+k.bedrag||0)}</b><button class="btn ghost sm" data-rcpt="${k.id}">Briefje</button></div>`;
   return `<div class="toolbar"><div class="chips">${years.map(y=>`<button class="chip" data-payy="${y}" aria-pressed="${y===yr}">${y}</button>`).join("")}</div></div>
   <div class="tile dark" style="margin-bottom:14px"><div class="k">Totaal uitbetaald aan team in ${yr}</div><div class="v">${eur(tot)}</div><div class="s">${P.filter(x=>x.tot).map(x=>esc(x.m.naam.split(" ")[0])+" "+eur(x.tot)).join(" · ")||"nog niets genoteerd"}</div></div>
+  ${fotoView(yr)}
   ${P.map(x=>`<section class="block pcard"><div class="phd"><div><h2 style="margin:0">${esc(x.m.naam)}</h2><div class="d">${x.items.length} betaling${x.items.length===1?"":"en"}${x.items.length?" · gemiddeld "+eur(x.tot/x.items.length):""} · ${x.done.length} shoot${x.done.length===1?"":"s"} gedaan</div></div><div class="pt">${eur(x.tot)}</div></div>
     <button class="btn sm" data-paynew="${esc(x.m.naam.split(" ")[0])}">+ Betaling aan ${esc(x.m.naam.split(" ")[0])}</button>
     ${x.items.length?`<div class="plist">${x.items.map(row).join("")}</div>`:`<div class="empty" style="margin-top:8px">Nog niets betaald in ${yr}.</div>`}
