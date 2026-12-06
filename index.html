@@ -516,7 +516,7 @@ function flags(b){const f=[];if(b.status==="Geannuleerd"||b.status==="On hold")r
   if(dt!==null&&dt>=0&&inBlock(b.datum))f.push("Valt in "+inBlock(b.datum).titel);
   return f}
 function inBlock(ds){return S.blocks.find(k=>k.van&&ds>=k.van&&ds<=(k.tot||k.van))}
-const invTotal=i=>Math.max(0,(i.regels||[]).reduce((a,r)=>a+(+r.bedrag||0),0)-(+i.korting||0));
+const invTotal=i=>{const t=(i.regels||[]).reduce((a,r)=>a+(+r.bedrag||0),0)-(+i.korting||0);return i.type==="Creditnota"?t:Math.max(0,t)};
 function invStatus(i){if(i.status==="Betaald")return "Betaald";if(i.vervaldatum&&daysTo(i.vervaldatum)<0)return "Vervallen";return "Open"}
 function deductible(p,year){const z=(p.zakelijk??100)/100;const amt=(+p.bedrag||0)*z;const y0=+(p.datum||"").slice(0,4);if(!y0)return 0;
   if(p.soort==="Investering"){const n=+p.jaren||3;return year>=y0&&year<y0+n?amt/n:0}return year===y0?amt:0}
@@ -1560,10 +1560,10 @@ function invoiceHTML(i){const T={NL:{inv:i.type||"Factuur",nr:"Factuurnummer",d:
    <div style="display:flex;justify-content:space-between;padding:4px 0"><span>${T.sub}</span><span>${e2(sub)}</span></div>
    ${+i.korting?`<div style="display:flex;justify-content:space-between;padding:4px 0"><span>${T.k}</span><span>– ${e2(i.korting)}</span></div>`:""}
    <div style="display:flex;justify-content:space-between;padding:4px 0"><span>${T.btw}</span><span>${e2(0)}</span></div>
-   <div style="display:flex;justify-content:space-between;align-items:center;background:#0F0F0F;color:#fff;padding:10px 12px;margin-top:6px;border-radius:3px"><span style="letter-spacing:.12em;text-transform:uppercase;font-size:11px">${T.tb}</span><b style="font-size:16px">${e2(tot)}</b></div></div></div>
+   <div style="display:flex;justify-content:space-between;align-items:center;background:#0F0F0F;color:#fff;padding:10px 12px;margin-top:6px;border-radius:3px"><span style="letter-spacing:.12em;text-transform:uppercase;font-size:11px">${i.type==="Creditnota"?({NL:"Terug te betalen aan u",FR:"À vous rembourser",EN:"To be refunded"}[i.taal]||"Terug te betalen aan u"):T.tb}</span><b style="font-size:16px">${e2(i.type==="Creditnota"?Math.abs(tot):tot)}</b></div></div></div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:22px;padding-top:14px;border-top:1px solid #E8DFD6;font-size:11px">
-   <div><div style="${lab}">${T.bg}</div>${T.ben}: Hatice Kulak<br>${T.hn}: Prime Moments<br>IBAN ${CO.iban}<br>BIC ${CO.bic}<br>${T.med}: ${T.fac} ${esc(i.nummer)}</div>
-   <div><div style="${lab}">${T.verm}</div>${T.vrij}<br><br>${T.pay}${i.extra?`<br><br>${esc(i.extra).replace(/\n/g,"<br>")}`:""}</div></div>
+   ${i.type==="Creditnota"?`<div><div style="${lab}">${T.bg}</div>${({NL:"Terugbetaling via overschrijving op de rekening waarvan de betaling kwam.",FR:"Remboursement par virement sur le compte d’où provient le paiement.",EN:"Refund by bank transfer to the account the payment came from."}[i.taal]||"")}</div>`:`<div><div style="${lab}">${T.bg}</div>${T.ben}: Hatice Kulak<br>${T.hn}: Prime Moments<br>IBAN ${CO.iban}<br>BIC ${CO.bic}<br>${T.med}: ${T.fac} ${esc(i.nummer)}</div>`}
+   <div><div style="${lab}">${T.verm}</div>${T.vrij}${i.type==="Creditnota"?"":"<br><br>"+T.pay}${i.extra?`<br><br>${esc(i.extra).replace(/\n/g,"<br>")}`:""}</div></div>
   <div style="text-align:center;margin-top:24px;color:#7A6C5F;font-size:10.5px">${T.dank}<br>${CO.naam} · ${CO.adres}, ${CO.plaats} · ${CO.ond} · ${CO.web}</div>`}
 function invDoc(i){return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(i.type||"Factuur")} ${esc(i.nummer)} – ${esc(i.klant)}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600&family=Poppins:wght@400;500;600&display=swap"><style>@page{size:A4;margin:16mm}body{margin:0;background:#fff;color:#0F0F0F;font-family:Poppins,system-ui,sans-serif;font-size:12px;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}.p{max-width:760px;margin:24px auto;padding:0 8px}</style></head><body><div class="p">${invoiceHTML(i)}</div><script>document.fonts&&document.fonts.ready.then(()=>setTimeout(()=>print(),300))<\/script></body></html>`}
 function rcptDoc(k){const first=(k.wie||"").split(/[ (]/)[0];const tm=(S.team||[]).find(x=>(x.naam||"").toLowerCase().startsWith(first.toLowerCase()));const naam=tm?tm.naam:(k.wie||"");
