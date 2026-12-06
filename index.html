@@ -627,7 +627,7 @@ V.agenda=()=>{
    ${bks.map(k=>`<div class="list" style="margin-bottom:10px"><button class="row two" data-edit="blocks:${k.id}"><div class="main-t"><div class="t">${esc(k.titel)}</div><div class="d">${dl_(k.van)} – ${dl_(k.tot||k.van)}${k.notitie?" · "+esc(k.notitie):""}</div></div><div class="amt">${pill("Niet beschikbaar","p-neutral")}</div></button></div>`).join("")}
    ${reqList.length?`<div class="list" style="margin-bottom:10px">${reqList.map(l=>`<button class="row two" data-edit="leads:${l.id}"><div class="main-t"><div class="t">Aanvraag: ${esc(l.naam)}${l.event?` <span style="color:var(--muted);font-weight:400">· ${esc(l.event)}</span>`:""}</div><div class="d">${[dl_(l.datum),l.start?l.start+(l.eind?"–"+l.eind:""):"",l.teamAanvraag?"van "+tName(l.bron):l.kanaal].filter(Boolean).map(esc).join(" · ")}</div></div><div class="amt">${pill(l.status||"Nieuw")}</div></button>`).join("")}</div>`:""}
    ${list.length?`<div class="list">${list.map(b=>rowB(b)).join("")}</div>`:`<div class="empty">${sel?`Niets gepland. <button class="btn sm" data-newb="${sel}" style="margin-left:6px">+ Boeking op deze dag</button>`:"Niets gepland deze maand."}</div>`}
-   <div style="margin-top:12px"><button class="btn ghost sm" data-new="blocks">Dagen blokkeren</button></div></section>`};
+   <div style="margin-top:12px"><button class="btn ghost sm" data-newblk="${sel||""}">${sel?"Deze dag blokkeren":"Dagen blokkeren"}</button></div></section>`};
 
 const BF={komend:"Komend",gereserveerd:"Gereserveerd",aandacht:"Vraagt aandacht",montage:"Te monteren",afgerond:"Afgerond",geannuleerd:"Geannuleerd",alles:"Alles"};
 V.boekingen=()=>{
@@ -1662,11 +1662,12 @@ document.addEventListener("click",async e=>{
   if(e.target.closest("[data-endpreview]")){UI.preview=null;CREW.un.forEach(f=>{try{f()}catch(_){}});CREW.un=[];location.hash="team";return render()}
   if(e.target.closest("[data-crewlogout]")){lsSet(null);UI.crewErr="";watchCrew(null);return}
   const inv_=e.target.closest("[data-invite]");if(inv_)return openInvite(inv_.dataset.invite);
-  const t=e.target.closest("[data-edit],[data-new],[data-newb],[data-act],[data-bf],[data-yr],[data-mo],[data-klant],[data-tdel],[data-copy],[data-inv],[data-rcpt],[data-payy],[data-paynew],[data-cal],[data-mpick],[data-day],[data-clearsel],[data-ff],[data-fy],[data-ay],[data-csv],#fab");if(!t)return;
+  const t=e.target.closest("[data-edit],[data-new],[data-newb],[data-newblk],[data-act],[data-bf],[data-yr],[data-mo],[data-klant],[data-tdel],[data-copy],[data-inv],[data-rcpt],[data-payy],[data-paynew],[data-cal],[data-mpick],[data-day],[data-clearsel],[data-ff],[data-fy],[data-ay],[data-csv],#fab");if(!t)return;
   if(t.id==="fab"||t.dataset.act==="new")return openNew();
   if(t.dataset.act==="lost"){UI.lostOpen=!UI.lostOpen;return render()}
   if(t.dataset.edit){const [c,id]=t.dataset.edit.split(":");return openForm(c,id)}
   if(t.dataset.new)return newOf(t.dataset.new);
+  if(t.dataset.newblk!==undefined)return newOf("blocks",t.dataset.newblk?{van:t.dataset.newblk,tot:t.dataset.newblk}:{});
   if(t.dataset.newb!==undefined)return newOf("bookings",t.dataset.newb?{datum:t.dataset.newb}:{});
   if(t.dataset.inv)return openInvoice(t.dataset.inv);
   if(t.dataset.bf){UI.bFilter=t.dataset.bf;return render()}
