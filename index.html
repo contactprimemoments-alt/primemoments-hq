@@ -589,7 +589,7 @@ V.vandaag=()=>{
    const line=b=>`<div class="ttl">${esc(b.klant)}${b.event?" · "+esc(b.event):""}</div><div class="sub">${[b.start?(b.eind?b.start+"–"+b.eind:b.start):"",b.locatie||"",b.fotograaf?"Fotograaf: "+b.fotograaf:""].filter(Boolean).map(esc).join(" · ")||"Details aanvullen"}</div>`;
    return `<div class="next${day.length>1?" multi":""}"><div class="big">${nxDays===0?"Vandaag":nxDays}${nxDays===0?"":`<small>${nxDays===1?"dag":"dagen"}</small>`}</div>
    <div><div class="lbl">Volgende shoot${day.length>1?"s":""} · ${ds}${day.length>1?` · <b>${day.length} shoots</b>`:""}</div>${day.map(b=>`<button class="nxi" data-edit="bookings:${b.id}">${line(b)}</button>`).join("")}</div></div>`})():""}
-  <div class="vmini"><a href="#kpi"><span>Nog te ontvangen</span><b>${eur(ontv)}</b></a><a href="#aanvragen"><span>Als reservaties doorgaan</span><b>+ ${eur(reservaties().reduce((x,b)=>x+(+b.video||0),0))}</b></a><a href="#aanvragen"><span>Aanvragen</span><b>${S.leads.filter(l=>!["Geboekt","Verloren"].includes(l.status)).length}</b></a><a href="#facturen"${vervallen.length?' class="bad"':""}><span>Open facturen</span><b>${openInv.length}</b></a></div>
+  <div class="vmini"><a href="#" data-ontv><span>Nog te ontvangen</span><b>${eur(ontv)}</b></a><a href="#aanvragen"><span>Als reservaties doorgaan</span><b>+ ${eur(reservaties().reduce((x,b)=>x+(+b.video||0),0))}</b></a><a href="#aanvragen"><span>Aanvragen</span><b>${S.leads.filter(l=>!["Geboekt","Verloren"].includes(l.status)).length}</b></a><a href="#facturen"${vervallen.length?' class="bad"':""}><span>Open facturen</span><b>${openInv.length}</b></a></div>
   <div class="cols"><div>
    ${(()=>{const wk=up.filter(b=>daysTo(b.datum)<=7&&(!nx||b.datum!==nx.datum));const L=wk.length?wk:up.filter(b=>!nx||b.datum!==nx.datum).slice(0,3);return `<section class="block"><h2>${wk.length?"Deze week":"Daarna"} <span class="meta"><a href="#agenda">agenda</a></span></h2>${L.length?`<div class="list">${L.map(b=>rowB(b)).join("")}</div>`:`<div class="empty">Niets gepland.</div>`}</section>`})()}
    ${(()=>{const inn=sorted(B.filter(b=>daysTo(b.datum)!==null&&daysTo(b.datum)<=0&&toReceive(b)>0));return inn.length?`<section class="block"><h2>Nog te innen <span class="meta">${eur(inn.reduce((a,b)=>a+toReceive(b),0))}</span></h2><div class="list">${inn.map(b=>rowQ(b,"pay")).join("")}</div></section>`:""})()}
@@ -960,6 +960,23 @@ V.team=()=>{const ym=iso(now()).slice(0,7);const T=[...S.team].sort((a,b)=>(b.ac
    <span>3. Met die code ziet iemand alleen de eigen shoots en uren. Niet die van de anderen, geen prijzen, geen facturen.</span>
   </div></div><p class="note">Elk teamlid heeft een eigen code · <a href="${TEAM_URL}" target="_blank" rel="noopener">open de team-app</a></p></section>`};
 function copyBtnHandler(sc){sc.addEventListener("click",async e=>{const b=e.target.closest("[data-cp]");if(!b)return;const el=sc.querySelector("#"+b.dataset.cp);try{await navigator.clipboard.writeText(el.textContent);toast("Gekopieerd")}catch(_){const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);toast("Geselecteerd, kopieer met je toetsenbord")}})}
+function openOntv(){const td=iso(now());const F={p:"alles",y:"",b:"",q:""};
+  const ALL=sorted(S.bookings.filter(b=>toReceive(b)>0));
+  const years=[...new Set(ALL.map(b=>(b.datum||"").slice(0,4)).filter(Boolean))].sort();
+  const chip=(k,v,l)=>`<button class="chip" aria-pressed="${F[k]===v}" data-of="${k}" data-ov="${v}">${l}</button>`;
+  const row=b=>`<div class="prow"><button class="pmain" data-edit="bookings:${b.id}"><span class="pd">${b.datum?dm_(b.datum)+(b.datum.slice(0,4)!==td.slice(0,4)?" '"+b.datum.slice(2,4):""):"–"}</span><span class="pw"><b>${esc(b.klant||"")}</b>${b.event?" · "+esc(b.event):""}<br><span style="color:var(--muted);font-size:12px">${esc(b.betaling||"Open")} · totaal ${eur(vid(b))}${+b.ontvangen?" · al ontvangen "+eur(+b.ontvangen):""}</span></span></button><b>${eur(toReceive(b))}</b><span></span></div>`;
+  const body=()=>{const q=F.q.trim().toLowerCase();
+    const L=ALL.filter(b=>(F.p==="alles"||(F.p==="geweest"?b.datum&&b.datum<td:!b.datum||b.datum>=td))&&(!F.y||(b.datum||"").startsWith(F.y))&&(!F.b||(b.betaling||"Open")===F.b)&&(!q||[(b.klant||""),(b.event||""),(b.locatie||"")].join(" ").toLowerCase().includes(q)));
+    const tot=L.reduce((a,b)=>a+toReceive(b),0);
+    return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">${chip("p","alles","Alles")}${chip("p","geweest","Al geweest")}${chip("p","komend","Komend")}<span style="width:8px"></span>${chip("y","","Alle jaren")}${years.map(y=>chip("y",y,y)).join("")}<span style="width:8px"></span>${chip("b","","Elke betaling")}${chip("b","Open","Open")}${chip("b","Voorschot","Voorschot betaald")}</div>
+     <p class="note" style="margin:6px 0 8px"><b>${L.length} boeking${L.length===1?"":"en"} · ${eur(tot)}</b> · enkel video, fotografie telt niet mee</p>
+     ${L.length?`<div class="plist">${L.map(row).join("")}</div>`:'<div class="empty">Niets gevonden met deze filters.</div>'}`};
+  const {sc}=openSheet(`<h3>Nog te ontvangen</h3><input class="search" id="ontv-q" placeholder="Zoek klant, event of locatie" style="margin:8px 0 0"><div id="ontv-b">${body()}</div>
+   <div class="actions"><div></div><div><button class="btn ghost" data-close>Sluit</button></div></div>`,true);
+  const re=()=>{$("#ontv-b").innerHTML=body()};
+  sc.addEventListener("click",e=>{const c=e.target.closest("[data-of]");if(c){F[c.dataset.of]=c.dataset.ov;re();return}
+    const t=e.target.closest("[data-edit]");if(t){sc.remove();const [cl,id]=t.dataset.edit.split(":");openForm(cl,id)}});
+  $("#ontv-q").addEventListener("input",e=>{F.q=e.target.value;re()})}
 function openGcal(){const url=S.settings.feedToken?`${FEED_URL}?token=${S.settings.feedToken}`:"";
   const {sc}=openSheet(`<h3>Koppelen aan Google Agenda</h3><p class="sub">Al je boekingen, aanvragen en verlof komen automatisch in een aparte agenda "Prime Moments HQ", met prijzen, team en details.</p>
    <div class="msgbox" id="gc-url" style="word-break:break-all">${esc(url||"Link nog niet klaar")}</div>
@@ -1651,6 +1668,7 @@ document.addEventListener("click",async e=>{
   if(e.target.closest(".scrim"))return;
   if(e.target.closest("[data-goaandacht]")){UI.bFilter="aandacht";UI.bSearch="";return}
   if(e.target.closest("[data-gcal]"))return openGcal();
+  if(e.target.closest("[data-ontv]")){e.preventDefault();return openOntv()}
   if(e.target.closest("[data-priv]")){PRIV=!PRIV;try{localStorage.setItem("pm_priv",PRIV?"1":"0")}catch(_){}document.body.classList.toggle("priv",PRIV);toast(PRIV?"Prijzen verborgen":"Prijzen zichtbaar");return render()}
   if(e.target.closest("[data-search]"))return openSearch();
   const ky=e.target.closest("[data-ky]");if(ky){UI.kYear=ky.dataset.ky;return render()}
