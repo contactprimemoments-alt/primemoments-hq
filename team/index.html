@@ -174,13 +174,18 @@ function card(x,me){const d=pd(x.datum);const o=others(x,me);const time=x.start?
    <span class="chev" aria-hidden="true">›</span></button>`}
 
 let allF="alles";
+const myClaim=id=>(DATA.claims||[]).filter(c=>c.booking===id).sort((a,b)=>(b.created||"").localeCompare(a.created||""))[0];
+function claimHtml(x,M){if(!DATA.alles||(x.team||[]).includes(M.me.id)||(daysTo(x.datum)!==null&&daysTo(x.datum)<0))return "";const c=myClaim(x.id);
+  if(c&&c.status==="open")return `<div class="info">Je hebt gevraagd om deze shoot. Hatice moet het nog goedkeuren.</div><div class="acts"><button class="btn ghost wide" data-unclaim="${esc(c.id)}">Aanvraag intrekken</button></div>`;
+  const msg=c&&c.status==="geweigerd"?`<div class="info">Hatice heeft je vorige aanvraag voor deze shoot afgewezen.</div>`:"";
+  return msg+`<div class="handform" style="margin-top:12px"><label class="note" for="cnote">Bericht voor Hatice (optioneel)</label><input id="cnote" maxlength="300" placeholder="bv. ik ben vrij die dag" style="width:100%;margin:6px 0 10px"><button class="btn" style="width:100%" data-claim>Ik wil deze shoot</button></div>`}
 function viewAlles(M){const {me}=M;const L=(DATA.alles||[]).filter(x=>daysTo(x.datum)===null||daysTo(x.datum)>=0)
    .filter(x=>allF==="alles"||(allF==="mij"?(x.team||[]).includes(me.id):!(x.team||[]).includes(me.id)))
    .sort((a,b)=>(a.datum||"9999").localeCompare(b.datum||"9999")||(a.start||"").localeCompare(b.start||""));
   const groups={};L.forEach(x=>{const k=x.datum?x.datum.slice(0,7):"zzz";(groups[k]=groups[k]||[]).push(x)});
   const ch=(v,l)=>`<button class="chip" data-allf="${v}" aria-pressed="${allF===v}">${l}</button>`;
   const cardA=x=>{const mijn=(x.team||[]).includes(me.id);const crew=(x.team||[]).filter(i=>i!==me.id).map(i=>nameOf(i));
-    const lab=mijn?"Jij":crew.length?crew.join(" & "):"Hatice";return card(x,me).replace('<div class="c-t">',`<div class="c-t"><span class="tag${mijn?" ok":""}" style="margin-right:6px;vertical-align:2px">${esc(lab)}</span>`)};
+    const cl=myClaim(x.id);const lab=mijn?"Jij":cl&&cl.status==="open"?"Aangevraagd":crew.length?crew.join(" & "):"Hatice";return card(x,me).replace('<div class="c-t">',`<div class="c-t"><span class="tag${mijn?" ok":""}" style="margin-right:6px;vertical-align:2px">${esc(lab)}</span>`)};
   return `<div class="sh"><h2>Alle boekingen</h2><span>${L.length}</span></div><p class="note" style="margin:-4px 0 10px">Alle komende shoots van Prime Moments. Bij "Jij" sta je zelf in het team.</p>
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${ch("alles","Alles")}${ch("mij","Met mij")}${ch("zonder","Zonder mij")}</div>
    ${L.length?Object.keys(groups).sort().map(k=>`<div class="sh"><h2>${k==="zzz"?"Datum volgt":cap(MAANDL[+k.slice(5,7)-1])+(+k.slice(0,4)!==now().getFullYear()?" "+k.slice(0,4):"")}</h2><span>${groups[k].length}</span></div><div class="cards">${groups[k].map(cardA).join("")}</div>`).join(""):`<div class="empty">Geen shoots.</div>`}`}
@@ -282,6 +287,7 @@ function detail(id){const x=(DATA.shifts||[]).find(s=>s.id===id)||(DATA.alles||[
    <div class="facts">${f("Uur",x.start?esc(x.start)+(x.eind?" – "+esc(x.eind):""):"Volgt nog")}${f("Duur",hours(x)?hours(x)+" uur":"–")}${f("Locatie",esc(x.locatie||"Volgt nog"),1)}${f("Team",esc(crew),1)}${f("Koppel / namen",esc(x.namen||""),1)}${f("Fotograaf",esc(x.fotograaf||""),1)}${f("Contact klant",esc(x.contact||""),1)}</div>
    ${x.notitie?`<div class="plan"><div class="k">Info van Hatice</div>${esc(x.notitie)}</div>`:""}
    ${M&&(x.team||[]).includes(M.me.id)&&!(daysTo(x.datum)!==null&&daysTo(x.datum)<0)?handoverHtml(x,M):""}
+   ${M?claimHtml(x,M):""}
    <div class="acts">${maps?`<a class="btn" href="${maps}" target="_blank" rel="noopener">Route</a>`:""}${tel?`<a class="btn ghost" href="tel:${tel[0].replace(/\s/g,"")}">Bel klant</a>`:""}<button class="btn ghost wide" data-close>Sluit</button></div></div>`;
   document.body.appendChild(sc);let pick=null;
   sc.addEventListener("click",async e=>{if(e.target===sc||e.target.closest("[data-close]"))return sc.remove();
@@ -290,6 +296,10 @@ function detail(id){const x=(DATA.shifts||[]).find(s=>s.id===id)||(DATA.alles||[
     if(e.target.closest("[data-send]")){const btn=e.target.closest("[data-send]");btn.disabled=true;btn.textContent="Versturen…";
       const {data:r}=await SB.rpc("team_swap_request",{p_code:code,p_booking:x.id,p_from:M.me.id,p_to:pick==="all"?null:pick,p_reason:sc.querySelector("#reden").value.trim()});
       sc.remove();toast(r&&r.ok?(pick==="all"?"Verstuurd naar het hele team":"Verstuurd naar "+nameOf(pick)):"Lukt niet: "+((r&&r.error)||"geen verbinding"));load();return}
+    if(e.target.closest("[data-claim]")){const btn=e.target.closest("[data-claim]");btn.disabled=true;btn.textContent="Versturen…";
+      const {data:r}=await SB.rpc("team_claim_request",{p_code:code,p_booking:x.id,p_note:(sc.querySelector("#cnote")||{}).value||""});
+      sc.remove();toast(r&&r.ok?"Gevraagd aan Hatice":"Lukt niet: "+({already_open:"je vroeg dit al",already_on:"je staat er al op",not_allowed:"niet toegestaan"}[r&&r.error]||(r&&r.error)||"geen verbinding"));load();return}
+    const uc=e.target.closest("[data-unclaim]");if(uc){await SB.rpc("team_claim_cancel",{p_code:code,p_claim:uc.dataset.unclaim});sc.remove();toast("Aanvraag ingetrokken");load();return}
     const cw=e.target.closest("[data-cancel]");if(cw){await SB.rpc("team_swap_cancel",{p_code:code,p_swap:cw.dataset.cancel,p_by:M.me.id});sc.remove();toast("Verzoek ingetrokken");load()}})}
 function handoverHtml(x,M){const ow=openFrom(x,M.me);
   if(ow)return `<div class="handbox"><div class="info">Je vroeg ${ow.to?esc(nameOf(ow.to)):"het hele team"} om over te nemen. Je blijft ingepland tot iemand ja zegt.</div><button class="btn ghost" style="width:100%" data-cancel="${esc(ow.id)}">Verzoek intrekken</button></div>`;
