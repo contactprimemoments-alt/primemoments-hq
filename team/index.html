@@ -145,7 +145,7 @@ const pd=s=>{if(!s)return null;const [y,m,d]=s.split("-").map(Number);return new
 const daysTo=s=>{const d=pd(s);return d?Math.round((d-now())/864e5):null};
 const hours=x=>{if(!x.start||!x.eind)return 0;const p=t=>{const [h,m]=t.split(":").map(Number);return h*60+(m||0)};let d=p(x.eind)-p(x.start);if(d<=0)d+=1440;return Math.round(d/6)/10};
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(_){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}}};
-const ICON={beschik:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',plan:'<path d="M4 6h16M4 12h16M4 18h10"/>',kal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',uren:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',voorbij:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'};
+const ICON={beschik:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',plan:'<path d="M4 6h16M4 12h16M4 18h10"/>',kal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',uren:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',voorbij:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',alles:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 2 6 5.5"/>'};
 const ico=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 let avM=null,avSel=null;let DATA=null,code=ls.get("pm-team-code"),who=ls.get("pm-team-who"),err="",tab="plan",calM=null,calSel=null;
 
@@ -173,6 +173,17 @@ function card(x,me){const d=pd(x.datum);const o=others(x,me);const time=x.start?
    ${o.length||x.status==="Gereserveerd"||x.portfolio==="Nee"?`<div class="c-x">${x.status==="Gereserveerd"?`<span class="tag warn">Nog niet zeker</span>`:""}${o.length?`<span class="tag">Met ${esc(o.join(" & "))}</span>`:""}${x.portfolio==="Nee"?`<span class="tag bad">Niet delen</span>`:""}${openFrom(x,me)?`<span class="tag warn">Doorgegeven, wacht op antwoord</span>`:""}</div>`:(openFrom(x,me)?`<div class="c-x"><span class="tag warn">Doorgegeven, wacht op antwoord</span></div>`:"")}</div>
    <span class="chev" aria-hidden="true">›</span></button>`}
 
+let allF="alles";
+function viewAlles(M){const {me}=M;const L=(DATA.alles||[]).filter(x=>daysTo(x.datum)===null||daysTo(x.datum)>=0)
+   .filter(x=>allF==="alles"||(allF==="mij"?(x.team||[]).includes(me.id):!(x.team||[]).includes(me.id)))
+   .sort((a,b)=>(a.datum||"9999").localeCompare(b.datum||"9999")||(a.start||"").localeCompare(b.start||""));
+  const groups={};L.forEach(x=>{const k=x.datum?x.datum.slice(0,7):"zzz";(groups[k]=groups[k]||[]).push(x)});
+  const ch=(v,l)=>`<button class="chip" data-allf="${v}" aria-pressed="${allF===v}">${l}</button>`;
+  const cardA=x=>{const mijn=(x.team||[]).includes(me.id);const crew=(x.team||[]).filter(i=>i!==me.id).map(i=>nameOf(i));
+    const lab=mijn?"Jij":crew.length?crew.join(" & "):"Hatice";return card(x,me).replace('<div class="c-t">',`<div class="c-t"><span class="tag${mijn?" ok":""}" style="margin-right:6px;vertical-align:2px">${esc(lab)}</span>`)};
+  return `<div class="sh"><h2>Alle boekingen</h2><span>${L.length}</span></div><p class="note" style="margin:-4px 0 10px">Alle komende shoots van Prime Moments. Bij "Jij" sta je zelf in het team.</p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${ch("alles","Alles")}${ch("mij","Met mij")}${ch("zonder","Zonder mij")}</div>
+   ${L.length?Object.keys(groups).sort().map(k=>`<div class="sh"><h2>${k==="zzz"?"Datum volgt":cap(MAANDL[+k.slice(5,7)-1])+(+k.slice(0,4)!==now().getFullYear()?" "+k.slice(0,4):"")}</h2><span>${groups[k].length}</span></div><div class="cards">${groups[k].map(cardA).join("")}</div>`).join(""):`<div class="empty">Geen shoots.</div>`}`}
 function viewPlan(M){const {me,up}=M;const nx=up.find(x=>x.datum);
   const rest=up.filter(x=>x!==nx);
   const wkEnd=new Date(now());wkEnd.setDate(wkEnd.getDate()+7);
@@ -253,11 +264,11 @@ function render(){const A=$("#app"),T=$("#tabs");
   const M=mine();
   if(!M){T.hidden=true;code=null;ls.set("pm-team-code",null);err="Deze code werkt niet (meer). Vraag Hatice je persoonlijke code.";return render()}
   const {me}=M;
-  T.hidden=false;const nreq=forMe(M).length;const isFoto=/fotograaf/i.test(me.rol||"");T.innerHTML=[["plan","Planning"+(nreq?` (${nreq})`:"")],["kal","Kalender"],...(isFoto?[["beschik","Hatice"]]:[]),["uren","Uren"],["voorbij","Voorbij"]].map(([k,l])=>`<button class="tab" data-tab="${k}" ${tab===k?'aria-current="page"':""}>${ico(k)}<span>${l}</span></button>`).join("");
+  T.hidden=false;const nreq=forMe(M).length;const isFoto=/fotograaf/i.test(me.rol||"");T.innerHTML=[["plan","Planning"+(nreq?` (${nreq})`:"")],["kal","Kalender"],...(isFoto?[["beschik","Hatice"]]:[]),["uren","Uren"],["voorbij","Voorbij"],...(DATA.alles?[["alles","Alles"]]:[])].map(([k,l])=>`<button class="tab" data-tab="${k}" ${tab===k?'aria-current="page"':""}>${ico(k)}<span>${l}</span></button>`).join("");
   const head=`<div class="hdr"><button class="me" data-logout aria-label="Afmelden op deze gsm"><span class="av">${initials(me)}</span><span><b>Hoi ${esc((me.naam||"").split(" ")[0])}</b><span>${new Date().toLocaleDateString("nl-BE",{weekday:"long",day:"numeric",month:"long"})}</span></span></button><span class="logo">PRIMEMOMENTS<i></i></span></div>`;
-  A.innerHTML=head+(tab==="beschik"?viewAvail(M):tab==="kal"?viewCal(M):tab==="uren"?viewUren(M):tab==="voorbij"?viewPast(M):viewPlan(M))}
+  A.innerHTML=head+(tab==="beschik"?viewAvail(M):tab==="kal"?viewCal(M):tab==="uren"?viewUren(M):tab==="voorbij"?viewPast(M):tab==="alles"&&DATA.alles?viewAlles(M):viewPlan(M))}
 
-function detail(id){const x=(DATA.shifts||[]).find(s=>s.id===id);if(!x)return;const M=mine();const TM=DATA.team||[];const d=pd(x.datum);
+function detail(id){const x=(DATA.shifts||[]).find(s=>s.id===id)||(DATA.alles||[]).find(s=>s.id===id);if(!x)return;const M=mine();const TM=DATA.team||[];const d=pd(x.datum);
   const crew=(x.team||[]).map(i=>TM.find(m=>m.id===i)).filter(Boolean).map(m=>m.naam.split(" ")[0]+(m.rol?" ("+m.rol.toLowerCase()+")":"")).join(", ");
   const loc=x.locatie&&!/volgt|navragen/i.test(x.locatie)?x.locatie:"";
   const maps=loc?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc)}`:"";
@@ -293,6 +304,7 @@ document.addEventListener("click",e=>{
   const sh=e.target.closest("[data-shift]");if(sh&&!e.target.closest(".sheet"))return detail(sh.dataset.shift);
   const ac=e.target.closest("[data-acc]");if(ac){const M=mine();ac.disabled=true;SB.rpc("team_swap_answer",{p_code:code,p_swap:ac.dataset.acc,p_by:M.me.id,p_accept:true}).then(({data:r})=>{toast(r&&r.ok?"Top, de shoot staat nu bij jou":"Lukt niet meer: iemand anders was sneller of het verzoek is ingetrokken");load()});return}
   const de=e.target.closest("[data-dec]");if(de){const M=mine();de.disabled=true;SB.rpc("team_swap_answer",{p_code:code,p_swap:de.dataset.dec,p_by:M.me.id,p_accept:false}).then(()=>{toast("Doorgegeven dat je niet kan");load()});return}
+    const af=e.target.closest("[data-allf]");if(af){allF=af.dataset.allf;render();return}
     const t=e.target.closest("[data-tab]");if(t){tab=t.dataset.tab;calSel=null;render();scrollTo(0,0);return}
   const c=e.target.closest("[data-cal]");if(c){let [y,m]=calM;m+=+c.dataset.cal;if(m<0){m=11;y--}if(m>11){m=0;y++}calM=[y,m];calSel=null;return render()}
   const av=e.target.closest("[data-av]");if(av){avSel=avSel===av.dataset.av?null:av.dataset.av;return render()}
