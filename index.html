@@ -1309,7 +1309,8 @@ function openSearch(){if($(".sbar"))return;const w=document.createElement("div")
    ["inventory","Materiaal",i=>[i.item,i.merk,i.serienummer],i=>`${esc(i.merk||"")} ${esc(i.item)}`,i=>eur(i.prijs)],
    ["team","Team",m=>[m.naam,m.code,m.contact],m=>esc(m.naam),m=>esc(m.rol||"")],["partners","Partner",p=>[p.naam,p.contact,p.notitie],p=>esc(p.naam),p=>esc(p.rol||"")],
    ["tasks","Taak",t=>[t.titel,t.notitie],t=>esc(t.titel),t=>t.klaar?"klaar":"open"]];
-  const draw=()=>{const q=inp.value.trim().toLowerCase();const out=[];if(q.length>=2)kinds.forEach(([c,lab,fields,title,right])=>S[c].forEach(x=>{if(fields(x).filter(Boolean).join(" ").toLowerCase().includes(q))out.push(`<button class="row" data-sopen="${c}:${x.id}"><span class="skind">${lab}</span><div class="main-t"><div class="t">${title(x)}</div></div><div class="amt"><small>${right(x)||""}</small></div></button>`)}));
+  const fold=t=>String(t).toLowerCase().replace(/ı/g,"i").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const draw=()=>{const q=fold(inp.value.trim());const out=[];if(q.length>=2)kinds.forEach(([c,lab,fields,title,right])=>S[c].forEach(x=>{if(fold(fields(x).filter(Boolean).join(" ")).includes(q))out.push(`<button class="row" data-sopen="${c}:${x.id}"><span class="skind">${lab}</span><div class="main-t"><div class="t">${title(x)}</div></div><div class="amt"><small>${right(x)||""}</small></div></button>`)}));
     $("#sres").innerHTML=q.length<2?`<div class="empty" style="border:0">Typ minstens 2 letters</div>`:out.slice(0,40).join("")||`<div class="empty" style="border:0">Niets gevonden voor "${esc(inp.value)}"</div>`};
   inp.addEventListener("input",draw);draw();
   w.addEventListener("keydown",e=>{if(e.key==="Escape")close();if(e.key==="Enter"){const f=w.querySelector("[data-sopen]");if(f)f.click()}});
