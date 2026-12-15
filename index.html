@@ -617,6 +617,8 @@ function btwBlock(yr){const {Y,issues}=btwCalc();const o=Y[yr];const st=btwStart
    <span>Sociale bijdragen (20,5% van je winst${o.soc?"":", onder de grens van "+eur(+((S.settings.drempel||{})[yr])||1922.16)})</span><b class="neg">${eur2(o.soc)}</b>
    <span>Personenbelasting (± ${+S.settings.margTarief||45}% + ${+S.settings.gemeenteTax||7}% gemeentebelasting)</span><b class="neg">${eur2(o.pb)}</b>
    <span class="tot">Samen opzij zetten</span><b class="tot neg">${eur2(o.reserve)}</b>
+   ${o.bank!=null?(()=>{const nb=o.bank-o.kosten-o.team,dr=+((S.settings.drempel||{})[yr])||1922.16,sb=nb>dr?nb*0.205:0,pb=Math.max(0,nb-sb)*((+S.settings.margTarief||45)/100)*(1+(+S.settings.gemeenteTax||7)/100);
+     return `<span style="color:var(--muted)">Ter vergelijking: enkel op basis van de bank (${eur(o.bank)} – kosten – team = ${eur(nb)})</span><b style="color:var(--muted)">${nb>0?eur2(sb+pb):"€ 0 (verlies)"}</b>`})():""}
    ${o.btw?`<span>Btw als de vrijstelling vervalt (21% zit in je prijs, vanaf ${o.btwVanaf} · op ${eur(o.btwBasis)})</span><b class="neg">${eur2(o.btw)}</b>`:""}
    <span style="color:var(--muted)">Telt voor de btw-grens ${yr}</span><b style="color:var(--muted)">${eur2(o.gepland)}</b>
   </div></div>
