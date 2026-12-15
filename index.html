@@ -545,7 +545,7 @@ function btwCalc(){
     if(b.status==="Geannuleerd"){
       const pend=S.invoices.filter(i=>i.type==="Creditnota"&&i.status!=="Betaald"&&links.get(i.id).has(b.id)&&!annul.has(i.nummer)).reduce((a,i)=>a-invTotal(i),0);
       const keep=Math.max(0,(+b.ontvangen||0))+pend;
-      if(keep){add(ry,"annul",keep);add(ry,"gerealiseerd",keep);add(ry,"gepland",keep);add(ry,"cash",+b.ontvangen||0);add(ry,"winst",keep);item(ry,{b,soort:"annulering",bedrag:keep,txt:pend?`voorschot nog niet terugbetaald (${eur(pend)})`:"behouden voorschot"})}
+      if(keep){add(ry,"annul",keep);add(ry,"gerealiseerd",keep);add(ry,"gepland",keep);add(ry,"cash",+b.ontvangen||0);add(ry,"winst",keep);item(ry,{b,d:paidV||td,soort:"annulering",bedrag:keep,txt:pend?`voorschot nog niet terugbetaald (${eur(pend)})`:"behouden voorschot"})}
       return}
     if(b.status==="On hold"||b.gratis===true)return;
     const prijs=(+b.video||0)+(+b.vervoer||0);const fin=inv.filter(i=>i.type!=="Voorschotfactuur"&&links.get(i.id).size===1);
@@ -558,21 +558,28 @@ function btwCalc(){
     if(b.status==="Gereserveerd"){add(ey,"reservaties",own);return}
     const ontv=+b.ontvangen||0;
     const adv=past?0:Math.min(own,ontv);
-    if(adv){add(ry,"gerealiseerd",adv);add(ry,"gepland",adv);add(ry,"cash",adv);item(ry,{b,soort:"voorschot",bedrag:adv});if(ry<ey)add(ey,"voorschotten",adv)}
+    if(adv){add(ry,"gerealiseerd",adv);add(ry,"gepland",adv);add(ry,"cash",adv);item(ry,{b,d:paidV||b.voorschotOp||td,soort:"voorschot",bedrag:adv});if(ry<ey)add(ey,"voorschotten",adv)}
     const rest=own-adv;
-    if(past){add(ey,"gerealiseerd",rest);add(ey,"gepland",rest);const betaald=b.betaling==="Betaald"?own:Math.min(own,ontv);add(ey,"cash",betaald);add(ey,"teOntvangen",own-betaald);item(ey,{b,soort:"prestatie",bedrag:rest})}
-    else{add(ey,"gepland",rest);add(ey,"nogTeVerdienen",rest);item(ey,{b,soort:"saldo",bedrag:rest})}
+    if(past){add(ey,"gerealiseerd",rest);add(ey,"gepland",rest);const betaald=b.betaling==="Betaald"?own:Math.min(own,ontv);add(ey,"cash",betaald);add(ey,"teOntvangen",own-betaald);item(ey,{b,d:b.datum,soort:"prestatie",bedrag:rest})}
+    else{add(ey,"gepland",rest);add(ey,"nogTeVerdienen",rest);item(ey,{b,d:b.datum,soort:"saldo",bedrag:rest})}
     add(ey,"winst",own);
   });
   S.invoices.forEach(i=>{if(links.get(i.id).size||annul.has(i.nummer))return;const t=invTotal(i);
     const y=i.type==="Voorschotfactuur"?yr(i.betaaldOp||i.datum):yr(i.opdracht||i.datum);const done=(i.opdracht||i.datum||"")<=td||i.status==="Betaald";
-    if(done)add(y,"gerealiseerd",t);add(y,"gepland",t);add(y,"los",t);add(y,"winst",t);if(i.status==="Betaald")add(yr(i.betaaldOp),"cash",t);else add(y,"teOntvangen",t);item(y,{i,soort:"factuur",bedrag:t})});
+    if(done)add(y,"gerealiseerd",t);add(y,"gepland",t);add(y,"los",t);add(y,"winst",t);if(i.status==="Betaald")add(yr(i.betaaldOp),"cash",t);else add(y,"teOntvangen",t);item(y,{i,d:i.opdracht||i.datum,soort:"factuur",bedrag:t})});
   Object.keys(Y).forEach(y=>{const o=Y[y];o.jaar=+y;o.grens=btwGrens(+y);o.pct=o.grens?o.gepland/o.grens*100:0;o.pctNu=o.grens?o.gerealiseerd/o.grens*100:0;o.ruimte=o.grens-o.gepland;
     const fut=B.filter(b=>yr(b.datum)===+y&&act(b)&&b.status!=="Gereserveerd"&&!b.gratis&&(+b.video||0)>0);
     o.gem=fut.length?fut.reduce((a,b)=>a+(+b.video||0)+(+b.vervoer||0),0)/fut.length:0;o.extra=o.gem&&o.ruimte>0?Math.floor(o.ruimte/o.gem):0;
     o.kosten=S.purchases.reduce((a,p)=>a+deductible(p,+y),0);
     o.team=(S.kas||[]).filter(k=>k.soort==="Uit"&&(k.boeking||/extern|shooter/i.test((k.wie||"")+" "+(k.omschrijving||"")))&&(k.datum||"").startsWith(y)).reduce((a,k)=>a+(+k.bedrag||0),0);
     o.bank=+y===ty&&typeof kasCalc==="function"?kasCalc().bank:null});
+  Object.keys(Y).sort().forEach(y=>{const o=Y[y],p=Y[+y-1];const I=o.items.filter(x=>x.soort!=="korting").sort((a,b)=>(a.d||"").localeCompare(b.d||""));
+    if(p&&p.grens&&p.gepland>p.grens){o.btwBasis=o.gepland;o.btwVanaf="1/1/"+y}
+    else{let c=0,f=-1;I.forEach((x,k)=>{c+=x.bedrag;if(f<0&&o.grens&&c>o.grens*1.1)f=k});o.btwBasis=f<0?0:I.slice(f).reduce((a,x)=>a+x.bedrag,0);o.btwVanaf=f<0?"":dShort(I[f].d)}
+    o.btw=o.btwBasis*21/121;
+    const net=o.winst-o.kosten-o.team,dr=+((S.settings.drempel||{})[y])||1922.16;
+    o.soc=net>dr?net*0.205:0;const mt=(+S.settings.margTarief||45)/100,gm=(+S.settings.gemeenteTax||7)/100;
+    o.pb=Math.max(0,net-o.soc)*mt*(1+gm);o.reserve=o.soc+o.pb});
   return {Y,issues,ty}}
 const btwLevel=p=>p>=100?"bad":p>=90?"warn":p>=75?"note":"";
 function btwBanner(){const {Y,ty}=btwCalc();const L=[ty,ty+1].map(y=>Y[y]).filter(o=>o&&o.grens&&o.pct>=75);if(!L.length)return "";
@@ -606,6 +613,11 @@ function btwBlock(yr){const {Y,issues}=btwCalc();const o=Y[yr];const st=btwStart
    <span>Nog te verdienen in ${yr} (bevestigde boekingen)</span><b>${eur2(o.nogTeVerdienen)}</b>
    <span class="tot">Totaal geboekt voor ${yr}</span><b class="tot">${eur2(o.voorschotten+o.nogTeVerdienen)}</b>
    ${o.reservaties?`<span>+ als reservaties doorgaan</span><b>${eur2(o.reservaties)}</b>`:""}`:""}
+   <span style="grid-column:1/-1;font-weight:600;margin-top:10px">Opzij zetten voor ${yr} (schatting${yr>now().getFullYear()?", kosten nog niet gekend":""})</span>
+   <span>Sociale bijdragen (20,5% van je winst${o.soc?"":", onder de grens van "+eur(+((S.settings.drempel||{})[yr])||1922.16)})</span><b class="neg">${eur2(o.soc)}</b>
+   <span>Personenbelasting (± ${+S.settings.margTarief||45}% + ${+S.settings.gemeenteTax||7}% gemeentebelasting)</span><b class="neg">${eur2(o.pb)}</b>
+   <span class="tot">Samen opzij zetten</span><b class="tot neg">${eur2(o.reserve)}</b>
+   ${o.btw?`<span>Btw als de vrijstelling vervalt (21% zit in je prijs, vanaf ${o.btwVanaf} · op ${eur(o.btwBasis)})</span><b class="neg">${eur2(o.btw)}</b>`:""}
    <span style="color:var(--muted)">Telt voor de btw-grens ${yr}</span><b style="color:var(--muted)">${eur2(o.gepland)}</b>
   </div></div>
   ${o.nogTeVerdienen?`<p class="note">"Nog te verdienen" is een schatting: geeft je later korting of loopt er iets mis, dan zet je bij de boeking onder "Al ontvangen" wat je echt kreeg. De prijs zelf mag blijven staan.</p>`:""}
