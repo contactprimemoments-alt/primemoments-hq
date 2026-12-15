@@ -533,7 +533,7 @@ function btwCalc(){
     (i.regels||[]).forEach(r=>{const m=String(r.oms||"").match(/(\d\d)\/(\d\d)\/(\d{4})/);if(!m)return;const d=`${m[3]}-${m[2]}-${m[1]}`;B.forEach(b=>{if(b.datum===d&&sameName(b.klant+" "+(b.namen||""),i.klant))L.add(b.id)})});
     if(!L.size&&i.opdracht){const D=B.filter(b=>b.datum===i.opdracht);const n=D.filter(b=>sameName(b.klant+" "+(b.namen||""),i.klant));const a=D.filter(act);(n.length?n:a.length===1?a:[]).forEach(b=>L.add(b.id))}
     return [i.id,L]}));
-  const Y={};const yo=y=>Y[y]=Y[y]||{gerealiseerd:0,gepland:0,reservaties:0,cash:0,teOntvangen:0,winst:0,items:[]};
+  const Y={};const yo=y=>Y[y]=Y[y]||{gerealiseerd:0,gepland:0,reservaties:0,cash:0,teOntvangen:0,winst:0,geboekt:0,voorschotten:0,nogTeVerdienen:0,minder:0,meer:0,annul:0,los:0,items:[]};
   const add=(y,k,v)=>{if(!v)return;yo(y)[k]+=v};const item=(y,o)=>{yo(y).items.push(o)};
   const issues=[];
   B.forEach(b=>{
@@ -545,30 +545,34 @@ function btwCalc(){
     if(b.status==="Geannuleerd"){
       const pend=S.invoices.filter(i=>i.type==="Creditnota"&&i.status!=="Betaald"&&links.get(i.id).has(b.id)&&!annul.has(i.nummer)).reduce((a,i)=>a-invTotal(i),0);
       const keep=Math.max(0,(+b.ontvangen||0))+pend;
-      if(keep){add(ry,"gerealiseerd",keep);add(ry,"gepland",keep);add(ry,"cash",+b.ontvangen||0);add(ry,"winst",keep);item(ry,{b,soort:"annulering",bedrag:keep,txt:pend?`voorschot nog niet terugbetaald (${eur(pend)})`:"behouden voorschot"})}
+      if(keep){add(ry,"annul",keep);add(ry,"gerealiseerd",keep);add(ry,"gepland",keep);add(ry,"cash",+b.ontvangen||0);add(ry,"winst",keep);item(ry,{b,soort:"annulering",bedrag:keep,txt:pend?`voorschot nog niet terugbetaald (${eur(pend)})`:"behouden voorschot"})}
       return}
     if(b.status==="On hold"||b.gratis===true)return;
-    const own=Math.max((+b.video||0)+(+b.vervoer||0),single);
+    const prijs=(+b.video||0)+(+b.vervoer||0);const fin=inv.filter(i=>i.type!=="Voorschotfactuur"&&links.get(i.id).size===1);
+    const finTot=fin.length?single:0;const ontvRaw=+b.ontvangen||0;
+    const own=past?(ontvRaw>0?ontvRaw:finTot>0?finTot:prijs||single):Math.max(prijs,single);
+    if(past&&ontvRaw>0&&finTot>0&&Math.abs(ontvRaw-finTot)>0.5)issues.push({b,txt:`ontvangen staat op ${eur(ontvRaw)}, de factuur op ${eur(finTot)} – pas aan wat je echt kreeg (ik reken met ${eur(ontvRaw)})`});
+    if(b.status!=="Gereserveerd"){add(ey,"geboekt",prijs||own);if(past&&prijs&&own<prijs){add(ey,"minder",prijs-own);item(ey,{b,soort:"korting",bedrag:own-prijs})}if(past&&prijs&&own>prijs)add(ey,"meer",own-prijs)}
     if(!own){if(b.status!=="Gereserveerd"&&b.datum>=td)issues.push({b,txt:"geen prijs ingevuld"});return}
     if(!(+b.video||0)&&b.datum>=td)issues.push({b,txt:`geen videoprijs ingevuld – ik reken nu enkel met het voorschot (${eur(own)})`});
-    if(single>(+b.video||0)+(+b.vervoer||0)+0.5&&past)issues.push({b,txt:`factuur (${eur(single)}) is hoger dan de prijs in de boeking (${eur((+b.video||0)+(+b.vervoer||0))})`});
-    else if(single&&single+0.5<(+b.video||0)&&past&&inv.some(i=>i.type!=="Voorschotfactuur"))issues.push({b,txt:`prijs in de boeking (${eur(+b.video||0)}) is hoger dan gefactureerd (${eur(single)}) – ik reken met ${eur(own)}`});
     if(b.status==="Gereserveerd"){add(ey,"reservaties",own);return}
     const ontv=+b.ontvangen||0;
     const adv=past?0:Math.min(own,ontv);
-    if(adv){add(ry,"gerealiseerd",adv);add(ry,"gepland",adv);add(ry,"cash",adv);item(ry,{b,soort:"voorschot",bedrag:adv})}
+    if(adv){add(ry,"gerealiseerd",adv);add(ry,"gepland",adv);add(ry,"cash",adv);item(ry,{b,soort:"voorschot",bedrag:adv});if(ry<ey)add(ey,"voorschotten",adv)}
     const rest=own-adv;
     if(past){add(ey,"gerealiseerd",rest);add(ey,"gepland",rest);const betaald=b.betaling==="Betaald"?own:Math.min(own,ontv);add(ey,"cash",betaald);add(ey,"teOntvangen",own-betaald);item(ey,{b,soort:"prestatie",bedrag:rest})}
-    else{add(ey,"gepland",rest);item(ey,{b,soort:"saldo",bedrag:rest})}
+    else{add(ey,"gepland",rest);add(ey,"nogTeVerdienen",rest);item(ey,{b,soort:"saldo",bedrag:rest})}
     add(ey,"winst",own);
   });
   S.invoices.forEach(i=>{if(links.get(i.id).size||annul.has(i.nummer))return;const t=invTotal(i);
     const y=i.type==="Voorschotfactuur"?yr(i.betaaldOp||i.datum):yr(i.opdracht||i.datum);const done=(i.opdracht||i.datum||"")<=td||i.status==="Betaald";
-    if(done)add(y,"gerealiseerd",t);add(y,"gepland",t);add(y,"winst",t);if(i.status==="Betaald")add(yr(i.betaaldOp),"cash",t);else add(y,"teOntvangen",t);item(y,{i,soort:"factuur",bedrag:t})});
+    if(done)add(y,"gerealiseerd",t);add(y,"gepland",t);add(y,"los",t);add(y,"winst",t);if(i.status==="Betaald")add(yr(i.betaaldOp),"cash",t);else add(y,"teOntvangen",t);item(y,{i,soort:"factuur",bedrag:t})});
   Object.keys(Y).forEach(y=>{const o=Y[y];o.jaar=+y;o.grens=btwGrens(+y);o.pct=o.grens?o.gepland/o.grens*100:0;o.pctNu=o.grens?o.gerealiseerd/o.grens*100:0;o.ruimte=o.grens-o.gepland;
     const fut=B.filter(b=>yr(b.datum)===+y&&act(b)&&b.status!=="Gereserveerd"&&!b.gratis&&(+b.video||0)>0);
     o.gem=fut.length?fut.reduce((a,b)=>a+(+b.video||0)+(+b.vervoer||0),0)/fut.length:0;o.extra=o.gem&&o.ruimte>0?Math.floor(o.ruimte/o.gem):0;
-    o.kosten=S.purchases.reduce((a,p)=>a+deductible(p,+y),0)});
+    o.kosten=S.purchases.reduce((a,p)=>a+deductible(p,+y),0);
+    o.team=(S.kas||[]).filter(k=>k.soort==="Uit"&&(k.boeking||/extern|shooter/i.test((k.wie||"")+" "+(k.omschrijving||"")))&&(k.datum||"").startsWith(y)).reduce((a,k)=>a+(+k.bedrag||0),0);
+    o.bank=+y===ty&&typeof kasCalc==="function"?kasCalc().bank:null});
   return {Y,issues,ty}}
 const btwLevel=p=>p>=100?"bad":p>=90?"warn":p>=75?"note":"";
 function btwBanner(){const {Y,ty}=btwCalc();const L=[ty,ty+1].map(y=>Y[y]).filter(o=>o&&o.grens&&o.pct>=75);if(!L.length)return "";
@@ -586,15 +590,26 @@ function btwBlock(yr){const {Y,issues}=btwCalc();const o=Y[yr];const st=btwStart
   <div class="list" style="padding:14px 16px"><div style="position:relative;height:12px;border-radius:6px;background:var(--line);overflow:hidden" aria-label="${Math.round(o.pct)}% van de grens"><span style="position:absolute;inset:0 auto 0 0;width:${bar}%;background:color-mix(in srgb,var(--${lv==="bad"?"bad":lv?"warn":"accent"}) 45%,var(--surface))"></span><span style="position:absolute;inset:0 auto 0 0;width:${barNu}%;background:var(--${lv==="bad"?"bad":lv?"warn":"accent"})"></span>${[75,90].map(p=>`<i style="position:absolute;top:0;bottom:0;left:${p}%;width:2px;background:var(--surface)"></i>`).join("")}</div>
    <div class="legend" style="margin-top:8px"><span><i style="background:var(--accent)"></i>nu</span><span><i style="background:color-mix(in srgb,var(--accent) 45%,var(--surface))"></i>+ bevestigde boekingen</span><span>streepjes: 75% en 90%</span></div></div>
   <div class="list"><div class="kv">
-   <span>Btw-omzet ${yr} (telt voor de grens)</span><b>${eur2(o.gepland)}</b>
-   ${o.reservaties?`<span>+ als reservaties doorgaan</span><b>${eur2(o.reservaties)} → ${Math.round((o.gepland+o.reservaties)/o.grens*100)}%</b>`:""}
-   <span>Cashflow ${yr}: ontvangen</span><b>${eur2(o.cash)}</b>
-   ${o.teOntvangen?`<span>Cashflow ${yr}: nog te ontvangen voor geleverde opdrachten</span><b>${eur2(o.teOntvangen)}</b>`:""}
-   <span>Personenbelasting ${yr}: prestaties van dit jaar</span><b>${eur2(o.winst)}</b>
-   <span>– aftrekbare kosten</span><b class="neg">– ${eur2(o.kosten)}</b>
-   <span class="tot">Belastbaar resultaat (schatting)</span><b class="tot">${eur2(o.winst-o.kosten)}</b>
+   ${yr<=now().getFullYear()?`
+   <span>Geboekt ${yr} (prijzen in je boekingen)</span><b>${eur2(o.geboekt)}</b>
+   ${o.minder?`<span>– korting / minder ontvangen dan geboekt</span><b class="neg">– ${eur2(o.minder)}</b>`:""}
+   ${o.meer?`<span>+ meer ontvangen dan geboekt (bv. foto mee gefactureerd)</span><b>+ ${eur2(o.meer)}</b>`:""}
+   ${o.annul?`<span>+ behouden voorschotten na annulering</span><b>+ ${eur2(o.annul)}</b>`:""}
+   ${o.los?`<span>+ facturen zonder boeking</span><b>+ ${eur2(o.los)}</b>`:""}
+   <span class="tot">Verdiend ${yr}${o.nogTeVerdienen&&yr===now().getFullYear()?` (waarvan ${eur(o.nogTeVerdienen)} nog te filmen)`:""}</span><b class="tot">${eur2(o.winst)}</b>
+   ${o.bank!=null?`<span>Waarvan officieel op de bank (tot nu)</span><b>${eur2(o.bank)}</b>`:""}
+   <span>– aftrekbare kosten (aankopen)</span><b class="neg">– ${eur2(o.kosten)}</b>
+   ${o.team?`<span>– betaald aan team en fotografen (kas)</span><b class="neg">– ${eur2(o.team)}</b>`:""}
+   <span class="tot">Winst ${yr} (schatting)</span><b class="tot ${o.winst-o.kosten-o.team<0?"neg":"pos"}">${eur2(o.winst-o.kosten-o.team)}</b>`:""}
+   ${yr>now().getFullYear()&&(o.voorschotten||o.nogTeVerdienen)?`
+   <span>Voorschotten voor ${yr} al ontvangen${o.voorschotten?" (in "+(yr-1)+")":""}</span><b>${eur2(o.voorschotten)}</b>
+   <span>Nog te verdienen in ${yr} (bevestigde boekingen)</span><b>${eur2(o.nogTeVerdienen)}</b>
+   <span class="tot">Totaal geboekt voor ${yr}</span><b class="tot">${eur2(o.voorschotten+o.nogTeVerdienen)}</b>
+   ${o.reservaties?`<span>+ als reservaties doorgaan</span><b>${eur2(o.reservaties)}</b>`:""}`:""}
+   <span style="color:var(--muted)">Telt voor de btw-grens ${yr}</span><b style="color:var(--muted)">${eur2(o.gepland)}</b>
   </div></div>
-  <details class="more6"><summary>Hoe wordt dit berekend? (${o.items.length} posten)</summary><div class="list">${o.items.sort((a,b)=>((a.b||a.i).datum||"").localeCompare((b.b||b.i).datum||"")).map(x=>`<div class="kv" style="padding:6px 16px"><span>${x.b?`${esc(x.b.klant)} · ${esc(x.b.event||"")} · ${dShort(x.b.datum)}`:`Factuur ${esc(x.i.nummer)} · ${esc(x.i.klant)}`} <small style="color:var(--muted)">${{voorschot:"voorschot ontvangen in "+yr,saldo:"saldo bij de prestatie",prestatie:"prestatie geleverd",annulering:x.txt,factuur:"factuur zonder boeking"}[x.soort]}</small></span><b>${eur2(x.bedrag)}</b></div>`).join("")}</div></details>
+  ${o.nogTeVerdienen?`<p class="note">"Nog te verdienen" is een schatting: geeft je later korting of loopt er iets mis, dan zet je bij de boeking onder "Al ontvangen" wat je echt kreeg. De prijs zelf mag blijven staan.</p>`:""}
+  <details class="more6"><summary>Hoe wordt dit berekend? (${o.items.length} posten)</summary><div class="list">${o.items.sort((a,b)=>((a.b||a.i).datum||"").localeCompare((b.b||b.i).datum||"")).map(x=>`<div class="kv" style="padding:6px 16px"><span>${x.b?`${esc(x.b.klant)} · ${esc(x.b.event||"")} · ${dShort(x.b.datum)}`:`Factuur ${esc(x.i.nummer)} · ${esc(x.i.klant)}`} <small style="color:var(--muted)">${{voorschot:"voorschot ontvangen in "+yr,saldo:"saldo bij de prestatie",prestatie:"echt ontvangen",korting:"korting / minder ontvangen dan geboekt",annulering:x.txt,factuur:"factuur zonder boeking"}[x.soort]}</small></span><b>${eur2(x.bedrag)}</b></div>`).join("")}</div></details>
   ${issues.length&&yr===now().getFullYear()?`<details class="more6"><summary>Te controleren (${issues.length})</summary><div class="list">${issues.map(x=>`<button class="row two" data-edit="bookings:${x.b.id}"><div class="main-t"><div class="t">${esc(x.b.klant)} · ${dShort(x.b.datum)}</div><div class="d">${esc(x.txt)}</div></div></button>`).join("")}</div></details>`:""}
   <p class="note">Grens ${yr}: ${eur(BTW_BASIS(yr))}${yr===+st.slice(0,4)?`, verminderd pro rata omdat je startte op <label style="display:inline">${canWrite?`<input type="date" data-btwstart value="${st}" style="font:inherit;padding:0 4px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">`:dShort(st)}</label>`:""}. Een voorschot telt in het jaar waarin je het ontvangt (dan wordt de btw opeisbaar), niet in het jaar van de factuur of van het feest. Het saldo telt in het jaar van de prestatie, ook als de klant later betaalt. Fotografie die de klant rechtstreeks aan de fotograaf betaalt, telt niet mee. Een behouden voorschot bij annulering blijft omzet; een terugbetaling vermindert ze. Dit is een schatting, geen fiscaal advies: laat de cijfers nakijken door Harm.</p></section>`}
 
