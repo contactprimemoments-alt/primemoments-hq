@@ -517,6 +517,87 @@ function flags(b){const f=[];if(b.status==="Geannuleerd"||b.status==="On hold")r
   return f}
 function inBlock(ds){return S.blocks.find(k=>k.van&&ds>=k.van&&ds<=(k.tot||k.van))}
 const invTotal=i=>{const t=(i.regels||[]).reduce((a,r)=>a+(+r.bedrag||0),0)-(+i.korting||0);return i.type==="Creditnota"?t:Math.max(0,t)};
+/* ================= btw-vrijstelling (art. 56bis) ================= */
+const BTW_BASIS=y=>y<=2026?25000:Math.min(30000,25000+(y-2026)*1000);
+function btwStart(){return (S.settings.startDatum&&/^\d{4}-\d\d-\d\d$/.test(S.settings.startDatum))?S.settings.startDatum:"2026-07-01"}
+function btwGrens(y){const b=BTW_BASIS(y),st=btwStart(),sy=+st.slice(0,4);if(y<sy)return 0;if(y>sy)return b;
+  const d0=new Date(sy,0,1),ds=pd(st),dy=(new Date(sy+1,0,1)-d0)/864e5,verl=Math.round((ds-d0)/864e5);return Math.round(b*(dy-verl)/dy*100)/100}
+function btwCalc(){
+  const td=iso(now()),ty=+td.slice(0,4),fold=t=>String(t||"").toLowerCase().replace(/ı/g,"i").normalize("NFD").replace(/[̀-ͯ]/g,"");
+  const tok=s=>fold(s).split(/[^a-z]+/).filter(w=>w.length>=3);
+  const sameName=(a,b)=>{const A=tok(a),B=tok(b);return A.some(w=>B.includes(w))};
+  const yr=s=>+(String(s||td)).slice(0,4);
+  const annul=new Set(S.invoices.filter(i=>i.annuleert).flatMap(i=>[i.annuleert,i.nummer]));
+  const B=S.bookings,act=b=>!["Geannuleerd","On hold"].includes(b.status);
+  const links=new Map(S.invoices.map(i=>{const L=new Set();B.forEach(b=>{if(b.id===i._booking||(i.nummer&&(b.factuur||"").includes(i.nummer)))L.add(b.id)});
+    (i.regels||[]).forEach(r=>{const m=String(r.oms||"").match(/(\d\d)\/(\d\d)\/(\d{4})/);if(!m)return;const d=`${m[3]}-${m[2]}-${m[1]}`;B.forEach(b=>{if(b.datum===d&&sameName(b.klant+" "+(b.namen||""),i.klant))L.add(b.id)})});
+    if(!L.size&&i.opdracht){const D=B.filter(b=>b.datum===i.opdracht);const n=D.filter(b=>sameName(b.klant+" "+(b.namen||""),i.klant));const a=D.filter(act);(n.length?n:a.length===1?a:[]).forEach(b=>L.add(b.id))}
+    return [i.id,L]}));
+  const Y={};const yo=y=>Y[y]=Y[y]||{gerealiseerd:0,gepland:0,reservaties:0,cash:0,teOntvangen:0,winst:0,items:[]};
+  const add=(y,k,v)=>{if(!v)return;yo(y)[k]+=v};const item=(y,o)=>{yo(y).items.push(o)};
+  const issues=[];
+  B.forEach(b=>{
+    const inv=S.invoices.filter(i=>links.get(i.id).has(b.id)&&!annul.has(i.nummer));
+    const single=inv.filter(i=>links.get(i.id).size===1).reduce((a,i)=>a+invTotal(i),0);
+    const paidV=inv.filter(i=>i.type==="Voorschotfactuur"&&i.status==="Betaald").map(i=>i.betaaldOp).filter(Boolean).sort()[0];
+    const ry=yr(paidV||b.voorschotOp||td);
+    const ey=yr(b.datum);const past=(b.datum||"9999")<=td;
+    if(b.status==="Geannuleerd"){
+      const pend=S.invoices.filter(i=>i.type==="Creditnota"&&i.status!=="Betaald"&&links.get(i.id).has(b.id)&&!annul.has(i.nummer)).reduce((a,i)=>a-invTotal(i),0);
+      const keep=Math.max(0,(+b.ontvangen||0))+pend;
+      if(keep){add(ry,"gerealiseerd",keep);add(ry,"gepland",keep);add(ry,"cash",+b.ontvangen||0);add(ry,"winst",keep);item(ry,{b,soort:"annulering",bedrag:keep,txt:pend?`voorschot nog niet terugbetaald (${eur(pend)})`:"behouden voorschot"})}
+      return}
+    if(b.status==="On hold"||b.gratis===true)return;
+    const own=Math.max((+b.video||0)+(+b.vervoer||0),single);
+    if(!own){if(b.status!=="Gereserveerd"&&b.datum>=td)issues.push({b,txt:"geen prijs ingevuld"});return}
+    if(!(+b.video||0)&&b.datum>=td)issues.push({b,txt:`geen videoprijs ingevuld – ik reken nu enkel met het voorschot (${eur(own)})`});
+    if(single>(+b.video||0)+(+b.vervoer||0)+0.5&&past)issues.push({b,txt:`factuur (${eur(single)}) is hoger dan de prijs in de boeking (${eur((+b.video||0)+(+b.vervoer||0))})`});
+    else if(single&&single+0.5<(+b.video||0)&&past&&inv.some(i=>i.type!=="Voorschotfactuur"))issues.push({b,txt:`prijs in de boeking (${eur(+b.video||0)}) is hoger dan gefactureerd (${eur(single)}) – ik reken met ${eur(own)}`});
+    if(b.status==="Gereserveerd"){add(ey,"reservaties",own);return}
+    const ontv=+b.ontvangen||0;
+    const adv=past?0:Math.min(own,ontv);
+    if(adv){add(ry,"gerealiseerd",adv);add(ry,"gepland",adv);add(ry,"cash",adv);item(ry,{b,soort:"voorschot",bedrag:adv})}
+    const rest=own-adv;
+    if(past){add(ey,"gerealiseerd",rest);add(ey,"gepland",rest);const betaald=b.betaling==="Betaald"?own:Math.min(own,ontv);add(ey,"cash",betaald);add(ey,"teOntvangen",own-betaald);item(ey,{b,soort:"prestatie",bedrag:rest})}
+    else{add(ey,"gepland",rest);item(ey,{b,soort:"saldo",bedrag:rest})}
+    add(ey,"winst",own);
+  });
+  S.invoices.forEach(i=>{if(links.get(i.id).size||annul.has(i.nummer))return;const t=invTotal(i);
+    const y=i.type==="Voorschotfactuur"?yr(i.betaaldOp||i.datum):yr(i.opdracht||i.datum);const done=(i.opdracht||i.datum||"")<=td||i.status==="Betaald";
+    if(done)add(y,"gerealiseerd",t);add(y,"gepland",t);add(y,"winst",t);if(i.status==="Betaald")add(yr(i.betaaldOp),"cash",t);else add(y,"teOntvangen",t);item(y,{i,soort:"factuur",bedrag:t})});
+  Object.keys(Y).forEach(y=>{const o=Y[y];o.jaar=+y;o.grens=btwGrens(+y);o.pct=o.grens?o.gepland/o.grens*100:0;o.pctNu=o.grens?o.gerealiseerd/o.grens*100:0;o.ruimte=o.grens-o.gepland;
+    const fut=B.filter(b=>yr(b.datum)===+y&&act(b)&&b.status!=="Gereserveerd"&&!b.gratis&&(+b.video||0)>0);
+    o.gem=fut.length?fut.reduce((a,b)=>a+(+b.video||0)+(+b.vervoer||0),0)/fut.length:0;o.extra=o.gem&&o.ruimte>0?Math.floor(o.ruimte/o.gem):0;
+    o.kosten=S.purchases.reduce((a,p)=>a+deductible(p,+y),0)});
+  return {Y,issues,ty}}
+const btwLevel=p=>p>=100?"bad":p>=90?"warn":p>=75?"note":"";
+function btwBanner(){const {Y,ty}=btwCalc();const L=[ty,ty+1].map(y=>Y[y]).filter(o=>o&&o.grens&&o.pct>=75);if(!L.length)return "";
+  return L.map(o=>`<a class="prio" href="#geld" style="text-decoration:none${o.pct<90?";background:var(--warn-bg);color:var(--warn)":""}"><span><b>Btw-vrijstelling ${o.jaar}: ${Math.round(o.pct)}% van de grens</b><br><span>${eur(o.gepland)} verwacht van ${eur(o.grens)}${o.pct>=100?" – je gaat over de grens":o.pct>=90?" – nog maar "+eur(o.ruimte)+" ruimte":" – nog "+eur(o.ruimte)+" ruimte"}</span></span></a>`).join("")}
+function btwBlock(yr){const {Y,issues}=btwCalc();const o=Y[yr];const st=btwStart();
+  if(!o||!o.grens)return `<section class="block"><h2>Btw-vrijstelling ${yr}</h2><div class="empty">Geen gegevens voor ${yr}.</div></section>`;
+  const lv=btwLevel(o.pct),lvNu=btwLevel(o.pctNu),tol=o.grens*1.1;
+  const msg=o.pct>=110?`Je verwachte omzet ligt meer dan 10% boven de grens. Dan vervalt de vrijstelling al tijdens het jaar, vanaf de handeling die de grens overschrijdt. Bespreek dit meteen met Harm.`:o.pct>=100?`Je verwachte omzet ligt boven de grens. Tot ${eur(tol)} (10% marge) blijf je dit jaar vrijgesteld, maar volgend jaar niet meer. Bespreek dit met Harm.`:o.pct>=90?`Je zit boven 90% van de grens. Neem nieuwe boekingen voor ${yr} alleen nog aan na overleg met Harm.`:o.pct>=75?`Je zit boven 75% van de grens. Hou nieuwe boekingen voor ${yr} goed in het oog.`:"";
+  const bar=Math.min(100,o.pct),barNu=Math.min(100,o.pctNu);
+  return `<section class="block" id="btwgrens"><h2>Btw-vrijstelling ${yr} <span class="meta">grens ${eur(o.grens)}${yr===+st.slice(0,4)?` · pro rata vanaf ${dShort(st)}`:""}</span></h2>
+  ${msg?`<div class="banner" style="${lv==="bad"?"background:var(--bad-bg);color:var(--bad)":""}">${msg}</div>`:""}
+  <div class="tiles"><div class="tile ${lvNu==="bad"?"bad":lvNu?"warn":""}"><div class="k">Omzet voor de grens – nu</div><div class="v">${eur(o.gerealiseerd)}</div><div class="s">${Math.round(o.pctNu)}% van de grens</div></div>
+   <div class="tile dark"><div class="k">Verwacht ${yr} (bevestigd)</div><div class="v">${eur(o.gepland)}</div><div class="s">${Math.round(o.pct)}% van de grens</div></div>
+   <div class="tile ${o.ruimte<0?"bad":lv?"warn":"good"}"><div class="k">${o.ruimte<0?"Boven de grens":"Ruimte over"}</div><div class="v">${eur(Math.abs(o.ruimte))}</div><div class="s">${o.ruimte>0&&o.gem?`± ${o.extra} boeking${o.extra===1?"":"en"} van ${eur(o.gem)}`:o.ruimte>0?"":"geen ruimte meer"}</div></div></div>
+  <div class="list" style="padding:14px 16px"><div style="position:relative;height:12px;border-radius:6px;background:var(--line);overflow:hidden" aria-label="${Math.round(o.pct)}% van de grens"><span style="position:absolute;inset:0 auto 0 0;width:${bar}%;background:color-mix(in srgb,var(--${lv==="bad"?"bad":lv?"warn":"accent"}) 45%,var(--surface))"></span><span style="position:absolute;inset:0 auto 0 0;width:${barNu}%;background:var(--${lv==="bad"?"bad":lv?"warn":"accent"})"></span>${[75,90].map(p=>`<i style="position:absolute;top:0;bottom:0;left:${p}%;width:2px;background:var(--surface)"></i>`).join("")}</div>
+   <div class="legend" style="margin-top:8px"><span><i style="background:var(--accent)"></i>nu</span><span><i style="background:color-mix(in srgb,var(--accent) 45%,var(--surface))"></i>+ bevestigde boekingen</span><span>streepjes: 75% en 90%</span></div></div>
+  <div class="list"><div class="kv">
+   <span>Btw-omzet ${yr} (telt voor de grens)</span><b>${eur2(o.gepland)}</b>
+   ${o.reservaties?`<span>+ als reservaties doorgaan</span><b>${eur2(o.reservaties)} → ${Math.round((o.gepland+o.reservaties)/o.grens*100)}%</b>`:""}
+   <span>Cashflow ${yr}: ontvangen</span><b>${eur2(o.cash)}</b>
+   ${o.teOntvangen?`<span>Cashflow ${yr}: nog te ontvangen voor geleverde opdrachten</span><b>${eur2(o.teOntvangen)}</b>`:""}
+   <span>Personenbelasting ${yr}: prestaties van dit jaar</span><b>${eur2(o.winst)}</b>
+   <span>– aftrekbare kosten</span><b class="neg">– ${eur2(o.kosten)}</b>
+   <span class="tot">Belastbaar resultaat (schatting)</span><b class="tot">${eur2(o.winst-o.kosten)}</b>
+  </div></div>
+  <details class="more6"><summary>Hoe wordt dit berekend? (${o.items.length} posten)</summary><div class="list">${o.items.sort((a,b)=>((a.b||a.i).datum||"").localeCompare((b.b||b.i).datum||"")).map(x=>`<div class="kv" style="padding:6px 16px"><span>${x.b?`${esc(x.b.klant)} · ${esc(x.b.event||"")} · ${dShort(x.b.datum)}`:`Factuur ${esc(x.i.nummer)} · ${esc(x.i.klant)}`} <small style="color:var(--muted)">${{voorschot:"voorschot ontvangen in "+yr,saldo:"saldo bij de prestatie",prestatie:"prestatie geleverd",annulering:x.txt,factuur:"factuur zonder boeking"}[x.soort]}</small></span><b>${eur2(x.bedrag)}</b></div>`).join("")}</div></details>
+  ${issues.length&&yr===now().getFullYear()?`<details class="more6"><summary>Te controleren (${issues.length})</summary><div class="list">${issues.map(x=>`<button class="row two" data-edit="bookings:${x.b.id}"><div class="main-t"><div class="t">${esc(x.b.klant)} · ${dShort(x.b.datum)}</div><div class="d">${esc(x.txt)}</div></div></button>`).join("")}</div></details>`:""}
+  <p class="note">Grens ${yr}: ${eur(BTW_BASIS(yr))}${yr===+st.slice(0,4)?`, verminderd pro rata omdat je startte op <label style="display:inline">${canWrite?`<input type="date" data-btwstart value="${st}" style="font:inherit;padding:0 4px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">`:dShort(st)}</label>`:""}. Een voorschot telt in het jaar waarin je het ontvangt (dan wordt de btw opeisbaar), niet in het jaar van de factuur of van het feest. Het saldo telt in het jaar van de prestatie, ook als de klant later betaalt. Fotografie die de klant rechtstreeks aan de fotograaf betaalt, telt niet mee. Een behouden voorschot bij annulering blijft omzet; een terugbetaling vermindert ze. Dit is een schatting, geen fiscaal advies: laat de cijfers nakijken door Harm.</p></section>`}
+
 function invStatus(i){if(i.status==="Betaald")return "Betaald";if(i.vervaldatum&&daysTo(i.vervaldatum)<0)return "Vervallen";return "Open"}
 function deductible(p,year){const z=(p.zakelijk??100)/100;const amt=(+p.bedrag||0)*z;const y0=+(p.datum||"").slice(0,4);if(!y0)return 0;
   if(p.soort==="Investering"){const n=+p.jaren||3;return year>=y0&&year<y0+n?amt/n:0}return year===y0?amt:0}
@@ -584,7 +665,7 @@ V.vandaag=()=>{
   const nxDays=nx?daysTo(nx.datum):null;
   const imp=!S.bookings.length&&!S.invoices.length?`<div class="entry" style="margin-bottom:22px"><h2 style="font-size:20px">Je gegevens importeren</h2><p class="note">Je HQ is nog leeg. Kies het bestand <b>PrimeMoments_HQ_gegevens.json</b> dat je van Claude kreeg. Dat moet maar één keer.</p><input type="file" id="importfile" accept=".json,application/json" style="font-family:var(--body);font-size:14px;text-transform:none;letter-spacing:0"></div>`:"";
   const todayB=sorted(B.filter(b=>daysTo(b.datum)===0&&b.status!=="Geannuleerd"),"start");
-  return imp+teamNews()+montWarnBanner()+todayB.map(shootDay).join("")+`<div class="ph"><div><div class="eyebrow">${new Date().toLocaleDateString("nl-BE",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</div><h1>${groet}, Hatice</h1></div><div class="acts"><button class="btn" data-act="new">+ Nieuw</button></div></div>
+  return imp+teamNews()+btwBanner()+montWarnBanner()+todayB.map(shootDay).join("")+`<div class="ph"><div><div class="eyebrow">${new Date().toLocaleDateString("nl-BE",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</div><h1>${groet}, Hatice</h1></div><div class="acts"><button class="btn" data-act="new">+ Nieuw</button></div></div>
   ${nx&&!todayB.includes(nx)?(()=>{const day=sorted(up.filter(b=>b.datum===nx.datum),"start");const ds=new Date(pd(nx.datum)).toLocaleDateString("nl-BE",{weekday:"long",day:"numeric",month:"long"});
    const line=b=>`<div class="ttl">${esc(b.klant)}${b.event?" · "+esc(b.event):""}</div><div class="sub">${[b.start?(b.eind?b.start+"–"+b.eind:b.start):"",b.locatie||"",b.fotograaf?"Fotograaf: "+b.fotograaf:""].filter(Boolean).map(esc).join(" · ")||"Details aanvullen"}</div>`;
    return `<div class="next${day.length>1?" multi":""}"><div class="big">${nxDays===0?"Vandaag":nxDays}${nxDays===0?"":`<small>${nxDays===1?"dag":"dagen"}</small>`}</div>
@@ -768,6 +849,7 @@ V.geld=()=>{
   const foto=Y.reduce((a,b)=>a+(+b.foto||0),0);
   return `<div class="ph"><div><div class="eyebrow">Financieel overzicht</div><h1>Rapporten</h1></div><div class="chips" style="margin:0">${years.map(y=>`<button class="chip" data-yr="${y}" aria-pressed="${+y===yr}">${y}</button>`).join("")}</div></div>
   <div class="tiles"><div class="tile dark"><div class="k">Gefactureerd ${yr}</div><div class="v">${eur(omzet)}</div><div class="s">${inv.length} facturen</div></div><div class="tile"><div class="k">Aftrekbare kosten</div><div class="v">${eur(kosten)}</div><div class="s">incl. afschrijving</div></div><div class="tile ${result<0?"bad":"good"}"><div class="k">Resultaat (schatting)</div><div class="v">${eur(result)}</div><div class="s">${result<0?"verlies":"winst"}</div></div><div class="tile"><div class="k">Gepland video ${yr}</div><div class="v">${eur(planned)}</div><div class="s">uit je boekingen</div></div></div>
+  ${btwBlock(yr)}
   <section class="block"><h2>Belasting & sociale bijdragen ${yr}</h2><div class="list"><div class="kv">
    <span>Gefactureerd</span><b>${eur2(omzet)}</b>
    <span>Aftrekbare kosten + afschrijving</span><b class="neg">– ${eur2(kosten)}</b>
@@ -1098,6 +1180,7 @@ function fcBlock(){const sk=UI.fcScen||"realistisch";const F=expertForecast(sk);
     <li>Dit is een inschatting, geen garantie. Hoe langer je HQ gebruikt, hoe preciezer het wordt.</li></ul></details>
   </section>`}
 document.addEventListener("click",e=>{const s=e.target.closest("[data-scen]");if(s){UI.fcScen=s.dataset.scen;render()}});
+document.addEventListener("change",async e=>{const i=e.target.closest("[data-btwstart]");if(!i||!/^\d{4}-\d\d-\d\d$/.test(i.value))return;S.settings.startDatum=i.value;try{await db.doc("settings/finance").update({startDatum:i.value});toast("Startdatum bewaard")}catch(err){toast("Bewaren mislukt")}render()});
 document.addEventListener("change",async e=>{const i=e.target.closest("[data-maxshoots]");if(!i)return;const v=Math.max(1,Math.min(20,+i.value||8));S.settings.maxShoots=v;try{await db.doc("settings/finance").update({maxShoots:v})}catch(err){}render()});
 /* ================= privé: loon + Prime Moments ================= */
 function monthCost(k){const y=+k.slice(0,4);return S.purchases.reduce((a,p)=>{const z=(p.zakelijk??100)/100;const amt=(+p.bedrag||0)*z;const d=p.datum||"";const y0=+d.slice(0,4);if(!y0)return a;
